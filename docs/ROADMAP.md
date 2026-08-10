@@ -4,6 +4,20 @@
 > This file tracks the **versioned execution plan** (0.1 → 1.0). Status reflects
 > what is done in the repo today.
 
+> **Two tracks (v0.6+):** TerraFlow is ONE product with TWO tracks.
+> 1. **Core/Web** — this repo (`Aguira-Tunnel`): engine, packages, REST API and
+>    the web UI. Source of truth for all behavior and this roadmap.
+> 2. **Desktop Runtime** — separate repo (`TerraFlow-Desktop`): a native wrapper
+>    that *hosts* the Core runtime (Watchers keep running independent of any
+>    browser) and *consumes* the Core-produced web UI. It has its own
+>    implementation plan and does not fork Engine/UI/domain code.
+>
+> The Desktop track is documented under [`docs/desktop/`](desktop/README.md),
+> with the full handoff in
+> [`docs/desktop/MASTER_HANDOFF.md`](desktop/MASTER_HANDOFF.md). Desktop work
+> happens **outside** this repo and is not tracked in the Core milestone list
+> below; only the contract (hosting + consuming the Core UI) is.
+
 Legend: ✅ done · 🔄 in progress · ⏳ planned
 
 **North star:** TerraFlow Engine is an intelligent **workflow engine**, not an
@@ -177,4 +191,5 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
 
 ---
 
-*Next: [DECISIONS.md](DECISIONS.md) · [VISION.md](VISION.md) · [ARCHITECTURE_PLAN.md](ARCHITECTURE_PLAN.md)*
+*Next: [DECISIONS.md](DECISIONS.md) · [VISION.md](VISION.md) · [ARCHITECTURE_PLAN.md](ARCHITECTURE_PLAN.md) ·
+[Desktop track](desktop/README.md)*
