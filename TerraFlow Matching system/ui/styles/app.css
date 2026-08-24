@@ -299,3 +299,15 @@ details.preview summary:hover { color: var(--text); }
   border-radius: 50%; animation: rot 0.7s linear infinite; vertical-align: -2px;
 }
 @keyframes rot { to { transform: rotate(360deg); } }
+
+/* ---------- one-page workflow ---------- */
+.wf-step { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.wf-step h2 { margin: 0 !important; font-size: 14.5px !important; letter-spacing: 0.2px !important;
+  text-transform: none !important; color: var(--text) !important; }
+.wf-num {
+  width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent-soft); color: var(--accent);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 13px;
+}
+.brand .hint { margin-left: 6px; border-left: 1px solid var(--line); padding-left: 10px; }
