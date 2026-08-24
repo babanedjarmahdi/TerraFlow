@@ -1,0 +1,21 @@
+{
+  "name": "terraflow-matching-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "General-purpose Matching, Ranking & Learning Engine (TS runtime + Python ML) — first domain: real estate",
+  "type": "module",
+  "main": "server.ts",
+  "scripts": {
+    "start": "node server.ts",
+    "dev": "node --watch server.ts",
+    "test": "node --test tests/",
+    "seed": "node --input-type=module -e \"import('./src/services/runtime.ts').then(async m=>{const r=await m.createRuntime();const imp=await import('./src/domains/real-estate/importer.ts');console.log(JSON.stringify(await imp.importFromFile({},r.store)))})\""
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "license": "UNLICENSED"
+}

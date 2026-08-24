@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Matching Console</title>
+  <link rel="stylesheet" href="/styles/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Matching Console</span>
+      <span class="brand-sub">rank · explain · learn</span>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#/connect" data-nav="connect">Connection</a>
+      <a href="#/match" data-nav="match">Request &amp; Results</a>
+      <a href="#/schema" data-nav="schema">Domain Metadata</a>
+    </nav>
+    <div class="conn-pill" id="conn-pill" title="engine connection">
+      <span class="dot"></span><span id="conn-label">offline</span>
+    </div>
+  </header>
+
+  <main id="app" class="app-main" aria-live="polite"></main>
+
+  <div id="drawer-root"></div>
+  <div id="toast-root" aria-live="assertive"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

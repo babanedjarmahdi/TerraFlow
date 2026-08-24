@@ -1,0 +1,23 @@
+[project]
+name = "tfml"
+version = "0.1.0"
+description = "TerraFlow ML subsystem: events -> dataset -> train -> tf.model.v1 artifact"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.7",
+    "numpy>=1.26",
+    "scikit-learn>=1.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+tfml-dataset = "tfml.cli:dataset_cmd"
+tfml-train = "tfml.cli:train_cmd"
+tfml-conform = "tfml.cli:conform_cmd"
+tfml-publish = "tfml.cli:publish_cmd"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tfml"]

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مطابقة العقارات مع العملاء — TerraFlow AMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">🏠</div>
+    <div>
+      <h1>TerraFlow AMS — محرك المطابقة الذكي</h1>
+      <div class="sub">النوع • الموقع • المساحة • السعر — المصدر: <span id="srcFile"></span></div>
+    </div>
+  </div>
+  <div class="hstats">
+    <div class="hstat"><b id="stProps">—</b><span>عقار</span></div>
+    <div class="hstat"><b id="stClients">—</b><span>عميل</span></div>
+    <div class="hstat"><b id="stExc">—</b><span>مطابقة ممتازة ≥80%</span></div>
+    <div class="hstat"><b id="stAvg">—</b><span>متوسط أفضل نتيجة</span></div>
+  </div>
+  <button class="theme-btn" id="themeBtn">🌙</button>
+</header>
+
+<nav class="viewnav">
+  <button class="viewtab active" data-view="client">👤 حسب العميل</button>
+  <button class="viewtab" data-view="overview">🏆 أفضل المطابقات</button>
+  <button class="viewtab" data-view="fav">⭐ المفضلة <span class="cnt" id="favCnt"></span></button>
+</nav>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="side" id="sideCol">
+    <div class="side-head"><input type="search" id="clientSearch" placeholder="🔍 بحث عن عميل..."></div>
+    <div class="side-filters">
+      <button class="chip active" data-cf="all">الكل</button>
+      <button class="chip hot-chip" data-cf="مهتم جدا">🔥 مهتم جداً</button>
+      <button class="chip" data-cf="مهتم">مهتم</button>
+      <button class="chip" data-cf="أرض">أرض</button>
+      <button class="chip" data-cf="منزل">منزل</button>
+      <button class="chip" data-cf="كراج">كراج</button>
+    </div>
+    <div class="client-list" id="clientList"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <section class="main">
+    <!-- client view -->
+    <div id="clientView">
+      <div class="profile" id="profile"></div>
+      <div class="tiers" id="tierTabs"></div>
+      <div class="toolbar">
+        <input type="search" id="propSearch" placeholder="🔍 بحث في النتائج (الموقع، المالك، الملاحظات...)">
+        <select id="sortSel">
+          <option value="percent">النسبة % ⬇</option>
+          <option value="area">المساحة ⬇</option>
+          <option value="price">السعر ⬆</option>
+        </select>
+        <label class="fav-toggle"><input type="checkbox" id="favOnly">⭐ المفضلة فقط</label>
+        <button class="print-btn" id="csvBtn">⬇ CSV</button>
+        <button class="print-btn" id="printBtn">🖨 طباعة</button>
+      </div>
+      <div class="props" id="props"></div>
+    </div>
+
+    <!-- overview view -->
+    <div id="overviewView" style="display:none">
+      <div class="ov-head">
+        <h2>🏆 أفضل المطابقات عبر جميع العملاء</h2>
+        <div class="toolbar" style="margin:0">
+          <input type="search" id="ovSearch" placeholder="🔍 عميل أو عقار أو موقع...">
+          <select id="ovMin">
+            <option value="80">≥ 80%</option>
+            <option value="65" selected>≥ 65%</option>
+            <option value="50">≥ 50%</option>
+            <option value="30">≥ 30%</option>
+          </select>
+        </div>
+      </div>
+      <div class="ov-list" id="ovList"></div>
+    </div>
+
+    <!-- favorites view -->
+    <div id="favView" style="display:none">
+      <div class="ov-head"><h2>⭐ قائمة المفضلة</h2></div>
+      <div class="props" id="favProps"></div>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

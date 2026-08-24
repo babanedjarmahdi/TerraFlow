@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+data/collections/
+data/events/*.jsonl
+data/models/registry-state.json
+*.log
+.DS_Store
+__pycache__/
