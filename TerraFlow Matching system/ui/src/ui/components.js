@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
-import { toJson, fmtScore } from "../core/format.js";
+import { toJson } from "../core/format.js";
+import { tagParts } from "../core/entity.js";
 
 /* ---------- toast ---------- */
 export function toast(message, kind = "") {
@@ -9,56 +10,62 @@ export function toast(message, kind = "") {
   setTimeout(() => el.remove(), 4200);
 }
 
-/* ---------- meta pills ---------- */
-export function pill(label, value, cls = "") {
-  return h("span", { class: `pill ${cls}` }, `${label} `, h("b", {}, value));
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied", "ok");
+  } catch {
+    const ta = h("textarea", { style: "position:fixed;opacity:0" });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
 }
 
-/* ---------- score bar cell ---------- */
-export function scoreBar(score) {
-  const pct = Math.max(0, Math.min(100, (score ?? 0) * 100));
-  return h("div", { class: "bar-wrap" },
-    h("div", { class: "bar-track" }, h("div", { class: "bar-fill", style: `width:${pct.toFixed(1)}%` })),
-    h("div", { class: "bar-label" }, fmtScore(score)),
-  );
+/* ---------- score ring ---------- */
+const BAND_COLOR = { strong: "var(--good)", good: "#7bc86c", partial: "var(--warn)", weak: "var(--text-faint)", none: "var(--line)" };
+export function scoreRing(percent, size = 64) {
+  const p = Math.max(0, Math.min(100, percent ?? 0));
+  const color = BAND_COLOR[percent >= 80 ? "strong" : percent >= 60 ? "good" : percent >= 40 ? "partial" : percent > 0 ? "weak" : "none"];
+  return h("div", {
+    class: "score-ring",
+    style: `--pct:${p};--ring:${color};width:${size}px;height:${size}px;font-size:${Math.round(size / 4)}px`,
+    role: "img",
+    "aria-label": `${Math.round(p)}% match`,
+  }, h("span", {}, `${Math.round(p)}%`));
 }
 
-export function chips(values) {
-  return h("div", { class: "chips" }, (values ?? []).map((t) =>
-    h("span", { class: "chip", dir: "auto", title: t }, t)));
-}
-
-/* ---------- factor bars (signed contributions) ---------- */
-export function factorChart(factors = []) {
-  if (!factors.length) return h("p", { class: "hint" }, "no factor data (model-served items only)");
-  const maxAbs = Math.max(...factors.map((f) => Math.abs(f.contribution)), 1e-9);
-  return h("div", {}, factors.map((f) => {
-    const frac = Math.abs(f.contribution) / maxAbs;
-    const pos = f.contribution >= 0;
-    const bar = h("div", {
-      class: "factor-bar",
-      style: pos
-        ? `left:50%;width:${(frac * 50).toFixed(2)}%;background:var(--good)`
-        : `right:50%;width:${(frac * 50).toFixed(2)}%;background:var(--bad)`,
-    });
-    return h("div", { class: "factor-row" },
-      h("span", { class: "factor-name", title: f.feature, dir: "auto" }, f.feature),
-      h("div", { class: "factor-track" }, h("div", { class: "factor-zero" }), bar),
-      h("span", { class: "factor-val" }, f.contribution.toFixed(3)),
-    );
+/* ---------- why-list from real engine tags ---------- */
+export function whyList(tags) {
+  if (!tags || !tags.length) return null;
+  return h("ul", { class: "why-list" }, tags.map((t) => {
+    const { kind, text } = tagParts(t);
+    const icon = kind === "good" ? "✓" : kind === "partial" ? "~" : kind === "weak" ? "✕" : "•";
+    return h("li", { class: `why-${kind}`, dir: "auto" }, h("span", { class: "why-icon" }, icon), h("span", {}, text));
   }));
 }
 
-/* ---------- breakdown mini bars ---------- */
-export function breakdownList(breakdown = {}) {
+/* ---------- component bars (labels come from engine response keys) ---------- */
+import { prettifyLabel } from "../core/entity.js";
+export function breakdownBars(breakdown = {}) {
   const entries = Object.entries(breakdown);
-  if (!entries.length) return h("p", { class: "hint" }, "no breakdown provided");
-  return h("div", {}, entries.map(([k, v]) => h("div", { class: "factor-row" },
-    h("span", { class: "factor-name", dir: "auto", title: k }, k),
-    h("div", { class: "factor-track" },
-      h("div", { class: "factor-bar", style: `left:0;width:${Math.min(100, Math.max(0, v * 100)).toFixed(1)}%;background:var(--accent)` })),
-    h("span", { class: "factor-val" }, typeof v === "number" ? v.toFixed(2) : String(v)),
-  )));
+  if (!entries.length) return h("p", { class: "hint" }, "The engine did not provide a component breakdown for this item.");
+  return h("div", { class: "bd-list" }, entries.map(([k, v]) =>
+    h("div", { class: "factor-row" },
+      h("span", { class: "factor-name", dir: "auto", title: k }, prettifyLabel(k)),
+      h("div", { class: "factor-track" },
+        h("div", { class: "factor-bar", style: `left:0;width:${Math.min(100, Math.max(0, v * 100)).toFixed(1)}%;background:${BAND_COLOR[v >= .8 ? "strong" : v >= .6 ? "good" : v >= .4 ? "partial" : "weak"]}` })),
+      h("span", { class: "factor-val" }, typeof v === "number" ? Math.round(v * 100) + "%" : String(v)),
+    )));
+}
+
+/* ---------- attribute table ---------- */
+export function attrTable(fields) {
+  if (!fields.length) return h("p", { class: "hint" }, "No additional details available.");
+  return h("dl", { class: "kv" },
+    fields.map((f) => [h("dt", { dir: "auto" }, f.label), h("dd", { dir: "auto" }, f.value)]).flat());
 }
 
 /* ---------- drawer ---------- */
@@ -66,10 +73,10 @@ export function closeDrawer() {
   document.getElementById("drawer-root").replaceChildren();
 }
 
-export function openDrawer({ title, sections }) {
+export function openDrawer(title, sections) {
   closeDrawer();
   const scrim = h("div", { class: "drawer-scrim", onclick: closeDrawer });
-  const drawer = h("aside", { class: "drawer", role: "dialog", "aria-label": title },
+  const drawer = h("aside", { class: "drawer", role: "dialog", "aria-label": String(title) },
     h("div", { class: "drawer-head" },
       h("h3", { dir: "auto" }, title),
       h("button", { class: "ghost", onclick: closeDrawer }, "Close"),
@@ -82,25 +89,8 @@ export function openDrawer({ title, sections }) {
   });
 }
 
-export function jsonSection(title, value) {
-  return h("div", { class: "drawer-section" },
-    h("h4", {}, title),
-    h("pre", { class: "json" }, toJson(value)),
-  );
-}
-
-export async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("Copied to clipboard", "ok");
-  } catch {
-    // fallback for non-secure contexts
-    const ta = h("textarea", { style: "position:fixed;opacity:0" });
-    ta.value = text;
-    document.body.append(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    toast(ok ? "Copied to clipboard" : "Copy failed — select manually", ok ? "ok" : "err");
-  }
+export function jsonSection(value) {
+  return h("details", { class: "preview" },
+    h("summary", {}, "engine data for this item"),
+    h("pre", { class: "json", style: "margin-top:8px" }, toJson(value)));
 }

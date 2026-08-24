@@ -5,6 +5,7 @@ import { ingestEvents } from "./events.ts";
 import { stats } from "./stats.ts";
 import { activateModel, deactivateModel, listModels, rollbackModel } from "./admin.ts";
 import { domainDescriptor, listDomains } from "./domains.ts";
+import { getEntity, listEntities } from "./store.ts";
 
 export function registerRoutes(router: Router): void {
   router.add("GET", "/api/health", health);
@@ -17,4 +18,6 @@ export function registerRoutes(router: Router): void {
   router.add("POST", "/api/admin/models/rollback", rollbackModel);
   router.add("GET", "/api/domains", listDomains);
   router.add("GET", "/api/domains/:name", domainDescriptor);
+  router.add("GET", "/api/store/:collection", listEntities);
+  router.add("GET", "/api/store/:collection/:id", getEntity);
 }

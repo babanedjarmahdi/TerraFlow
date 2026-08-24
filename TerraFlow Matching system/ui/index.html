@@ -3,24 +3,34 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Matching Console</title>
+  <title>Match Lab</title>
   <link rel="stylesheet" href="/styles/app.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Matching Console</span>
-      <span class="brand-sub">rank · explain · learn</span>
+      <span class="brand-name">Match Lab</span>
     </div>
-    <nav class="nav" id="nav">
-      <a href="#/connect" data-nav="connect">Connection</a>
-      <a href="#/match" data-nav="match">Request &amp; Results</a>
-      <a href="#/schema" data-nav="schema">Domain Metadata</a>
-    </nav>
-    <div class="conn-pill" id="conn-pill" title="engine connection">
-      <span class="dot"></span><span id="conn-label">offline</span>
+    <div style="flex:1"></div>
+
+    <div class="learning-pill" id="learning-pill" style="display:none" title="">
+      <span class="lp-label">Learning your preferences…</span>
+      <span class="lp-track"><span class="lp-fill"></span></span>
     </div>
+
+    <button id="gear-btn" class="gear-btn" title="Engine connection" aria-label="settings">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33
+                 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06
+                 a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09
+                 a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0
+                 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0
+                 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </header>
 
   <main id="app" class="app-main" aria-live="polite"></main>

@@ -2,6 +2,28 @@
 
 All notable changes. Format: Keep a Changelog; semver.
 
+## [0.5.0] — 2026-08-24
+
+### Changed
+- **UI rebuilt as an end-user product ("Match Lab")** — replaces the 0.4.0 developer console:
+  - Flow: pick what to match (searchable card grid or plain-JSON description) → choose result
+    count / minimum match % → ranked match cards with score rings and "why" lists → detail
+    drawer (explanation lines, component bars, signals, full attributes, raw engine data) →
+    side-by-side compare + CSV export.
+  - All internals hidden: no α/artifact/schema controls; rank modes are "Smart" (engine default)
+    vs "Classic rules only" (`strategy.model:"heuristic"`).
+  - Every rendered reason comes from real engine output (`tags`, `breakdown`,
+    `explanation.text/factors`) — nothing fabricated; tag classifier handles leading **and**
+    trailing ✓/✕ markers (Arabic engine output).
+  - Opening a match's details fires a real `view_details` engagement event; the header pill
+    shows personalization level from the live α trust curve.
+- Engine additions backing the UI (additive, read-only): `GET /api/store/:collection[/:id]`
+  restricted to domain-declared collections.
+
+### Fixed
+- UI request layer rewritten for the product surface (`emptyForm`/`validate`); tests updated
+  (16 suites in `ui/test`).
+
 ## [0.4.0] — 2026-08-24
 
 ### Added

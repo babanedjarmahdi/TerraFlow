@@ -1,10 +1,10 @@
-import { renderConnect } from "./views/connect.js";
-import { renderMatch } from "./views/match.js";
-import { renderSchema } from "./views/schema.js";
-import { load } from "./core/store.js";
+import { renderHome } from "./views/home.js";
+import { renderResults } from "./views/results.js";
+import { toast } from "./ui/components.js";
+import { load, save } from "./core/store.js";
+import { EngineClient } from "./api/client.js";
 
-/* Global app state — deliberately tiny; views own their local state.
- * Views mutate `app` directly (single shared object) and re-render via hash navigation. */
+/* Shared app state — deliberately tiny. */
 const app = {
   client: null,
   baseUrl: null,
@@ -12,35 +12,39 @@ const app = {
   domains: [],
   domain: null,
   descriptor: null,
-  health: null,
-};
+  actorId: null,
+  interactions: 0,
+  lastResult: null,
+  lastRequest: null,
+  lastForm: null,
 
-const routes = {
-  connect: () => renderConnect(app),
-  match: () => renderMatch(app),
-  schema: () => renderSchema(app),
+  /** header learning indicator, driven by real engine alphas */
+  updateLearning(alpha) {
+    const pill = document.getElementById("learning-pill");
+    if (!pill) return;
+    const pct = Math.round((alpha ?? 0) * 100);
+    pill.style.display = "";
+    pill.querySelector(".lp-fill").style.width = `${pct}%`;
+    pill.querySelector(".lp-label").textContent =
+      pct === 0 ? "Learning your preferences…"
+        : pct >= 100 ? "Fully personalized"
+          : `Personalized ${pct}%`;
+    if (app.interactions > 0) {
+      pill.title = `${app.interactions} signal${app.interactions === 1 ? "" : "s"} from you so far`;
+    }
+  },
 };
 
 function currentRoute() {
-  const name = (location.hash || "#/connect").replace(/^#\/?/, "").split("/")[0];
-  return routes[name] ? name : "connect";
-}
-
-function setConnPill() {
-  const online = !!app.client;
-  const pillEl = document.getElementById("conn-pill");
-  pillEl.classList.toggle("online", online);
-  document.getElementById("conn-label").textContent = online ? app.baseUrl : "offline";
+  const name = (location.hash || "#/").replace(/^#\/?/, "").split("/")[0];
+  return name === "results" ? "results" : "home";
 }
 
 async function render() {
-  const route = currentRoute();
-  document.querySelectorAll("#nav a").forEach((a) =>
-    a.classList.toggle("active", a.dataset.nav === route));
   document.getElementById("drawer-root").replaceChildren();
   const main = document.getElementById("app");
   try {
-    const out = routes[route]();
+    const out = currentRoute() === "results" ? renderResults(app) : renderHome(app);
     main.replaceChildren(out instanceof Node ? out : await out);
   } catch (e) {
     const err = document.createElement("div");
@@ -51,28 +55,95 @@ async function render() {
 }
 
 window.addEventListener("hashchange", render);
-document.getElementById("conn-pill").addEventListener("click", () => { location.hash = "#/connect"; });
 
-/* Boot: restore last endpoint, auto-connect silently so the console is usable immediately. */
+/* settings popover */
+function buildSettings() {
+  const pop = h("div", { class: "gear-pop", style: "display:none" });
+  const input = h("input", { type: "text", value: app.baseUrl ?? "", spellcheck: "false" });
+  const status = h("span", { class: "hint" }, "");
+  async function reconnect() {
+    const url = input.value.trim().replace(/\/+$/, "");
+    if (!url) return;
+    try {
+      const c = new EngineClient({ baseUrl: url, apiKey: app.apiKey });
+      const health = await c.health();
+      const { domains } = await c.listDomains();
+      Object.assign(app, { client: c, baseUrl: url, apiKey: app.apiKey, health, domains });
+      app.domain = domains.includes(app.domain) ? app.domain : domains[0] ?? null;
+      if (app.domain) {
+        app.descriptor = await c.domainDescriptor(app.domain);
+        save("domain", app.domain);
+      }
+      save("baseUrl", url);
+      status.textContent = "connected ✓";
+      status.className = "hint ok";
+      toast("Engine connected", "ok");
+      render();
+    } catch (e) {
+      status.textContent = e.message;
+      status.className = "hint err";
+    }
+  }
+  pop.append(
+    h("div", { class: "field" }, h("label", {}, "Engine address"), input),
+    h("div", { class: "actions-row" },
+      h("button", { class: "primary sm", onclick: reconnect }, "Reconnect"),
+      status),
+  );
+  return { pop, reconnect };
+}
+const settings = buildSettings();
+document.getElementById("gear-btn").addEventListener("click", () => {
+  const pop = settings.pop;
+  const open = pop.style.display !== "none";
+  pop.style.display = open ? "none" : "";
+  if (!open) {
+    const bar = document.querySelector(".topbar");
+    if (!pop.isConnected) bar.append(pop);
+    const r = document.getElementById("gear-btn").getBoundingClientRect();
+    pop.style.top = `${r.bottom + 8}px`;
+    pop.style.right = `${window.innerWidth - r.right}px`;
+  }
+});
+
+/* boot: restore endpoint + session actor, silently connect */
 (async function boot() {
+  app.actorId = load("actorId", null) ?? (() => {
+    const id = `visitor-${crypto.randomUUID().slice(0, 8)}`;
+    save("actorId", id);
+    return id;
+  })();
   app.baseUrl = load("baseUrl", null);
   app.apiKey = load("apiKey", "") || null;
-  if (!app.baseUrl) { await render(); return; }
+  let domainPref = load("domain", null);
 
-  try {
-    const { EngineClient } = await import("./api/client.js");
-    const client = new EngineClient({ baseUrl: app.baseUrl, apiKey: app.apiKey });
-    const health = await client.health();
-    Object.assign(app, { client, health });
-    const { domains } = await client.listDomains();
-    app.domains = domains;
-    let domain = load("lastDomain", null);
-    if (!domains.includes(domain)) domain = domains[0] ?? null;
-    if (domain) {
-      app.domain = domain;
-      app.descriptor = await client.domainDescriptor(domain);
+  if (app.baseUrl) {
+    try {
+      const client = new EngineClient({ baseUrl: app.baseUrl, apiKey: app.apiKey });
+      await client.health();
+      Object.assign(app, { client });
+      const { domains } = await client.listDomains();
+      app.domains = domains;
+      if (!domains.includes(domainPref)) domainPref = domains[0] ?? null;
+      if (domainPref) {
+        app.domain = domainPref;
+        app.descriptor = await client.domainDescriptor(domainPref);
+      }
+    } catch {
+      /* offline; settings gear shows the error on manual reconnect */
     }
-  } catch { /* stay offline — Connection view handles retry */ }
-  setConnPill();
+  } else {
+    // first run: default local engine
+    app.baseUrl = "http://127.0.0.1:8791";
+    save("baseUrl", app.baseUrl);
+    settings.reconnect();
+  }
+
+  if (app.client && !app.descriptor && app.domains.length) {
+    try {
+      app.domain = app.domains[0];
+      app.descriptor = await app.client.domainDescriptor(app.domain);
+    } catch { /* handled in views */ }
+  }
   render();
 })();

@@ -1,9 +1,6 @@
 /**
  * EngineClient — the ONLY module in this app that knows HTTP exists.
- *
- * Everything else consumes typed async methods. To move this console into a
- * future platform ecosystem, replace this file with the platform SDK;
- * no view or logic module needs to change.
+ * Replace this file with a platform SDK later; nothing else changes.
  */
 
 export class EngineError extends Error {
@@ -54,17 +51,26 @@ export class EngineClient {
   }
 
   health() { return request(this.baseUrl, "/api/health", { apiKey: this.apiKey, timeoutMs: 8000 }); }
-  stats() { return request(this.baseUrl, "/api/stats", { apiKey: this.apiKey }); }
   listDomains() { return request(this.baseUrl, "/api/domains", { apiKey: this.apiKey }); }
   domainDescriptor(name) { return request(this.baseUrl, `/api/domains/${encodeURIComponent(name)}`, { apiKey: this.apiKey }); }
-  models() { return request(this.baseUrl, "/api/admin/models", { apiKey: this.apiKey }); }
 
-  /** request: an already-validated MatchRequest object */
+  /** Browse entities of a domain-declared collection. */
+  entities(collection, { limit = 200, q = "" } = {}) {
+    const p = new URLSearchParams({ limit: String(limit) });
+    if (q) p.set("q", q);
+    return request(this.baseUrl, `/api/store/${encodeURIComponent(collection)}?${p}`, { apiKey: this.apiKey });
+  }
+
+  entity(collection, id) {
+    return request(this.baseUrl, `/api/store/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`, { apiKey: this.apiKey });
+  }
+
   match(matchRequest) {
     return request(this.baseUrl, "/api/match", { method: "POST", body: matchRequest, apiKey: this.apiKey });
   }
 
-  curlFor(matchRequest) {
-    return `curl -X POST ${this.baseUrl}/api/match \\\n  -H "Content-Type: application/json" \\\n${this.apiKey ? `  -H "x-api-key: ***" \\\n` : ""}  -d '${JSON.stringify(matchRequest)}'`;
+  /** Fire-and-forget real engagement events (learning data). */
+  track(events) {
+    return request(this.baseUrl, "/api/events", { method: "POST", body: { events }, apiKey: this.apiKey });
   }
 }
