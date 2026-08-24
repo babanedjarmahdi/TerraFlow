@@ -204,7 +204,7 @@ export function renderResults(app) {
             items.map((it) => {
               const doc = docCache.get(it.target_id);
               return h("th", { dir: "auto" }, pickTitle(doc ?? { id: it.target_id }));
-            })))),
+            }))),
           h("tbody", {},
             h("tr", {}, h("td", { class: "cmp-rowlab" }, "Match"), items.map((it) => h("td", {}, scoreRing(it.percent ?? 0, 54)))),
             bdKeys.map((k) => h("tr", {},

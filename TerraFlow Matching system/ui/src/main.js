@@ -1,5 +1,6 @@
 import { renderHome } from "./views/home.js";
 import { renderResults } from "./views/results.js";
+import { h } from "./ui/dom.js";
 import { toast } from "./ui/components.js";
 import { load, save } from "./core/store.js";
 import { EngineClient } from "./api/client.js";
@@ -61,8 +62,9 @@ function buildSettings() {
   const pop = h("div", { class: "gear-pop", style: "display:none" });
   const input = h("input", { type: "text", value: app.baseUrl ?? "", spellcheck: "false" });
   const status = h("span", { class: "hint" }, "");
-  async function reconnect() {
-    const url = input.value.trim().replace(/\/+$/, "");
+  async function reconnect(urlOverride) {
+    if (urlOverride) input.value = urlOverride;
+    const url = (urlOverride ?? input.value).trim().replace(/\/+$/, "");
     if (!url) return;
     try {
       const c = new EngineClient({ baseUrl: url, apiKey: app.apiKey });
@@ -136,7 +138,7 @@ document.getElementById("gear-btn").addEventListener("click", () => {
     // first run: default local engine
     app.baseUrl = "http://127.0.0.1:8791";
     save("baseUrl", app.baseUrl);
-    settings.reconnect();
+    await settings.reconnect(app.baseUrl);
   }
 
   if (app.client && !app.descriptor && app.domains.length) {
