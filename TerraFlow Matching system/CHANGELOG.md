@@ -6,17 +6,20 @@ All notable changes. Format: Keep a Changelog; semver.
 
 ### Changed
 - **UI rebuilt as an end-user product ("Match Lab")** — replaces the 0.4.0 developer console:
-  - Flow: pick what to match (searchable card grid or plain-JSON description) → choose result
-    count / minimum match % → ranked match cards with score rings and "why" lists → detail
-    drawer (explanation lines, component bars, signals, full attributes, raw engine data) →
-    side-by-side compare + CSV export.
-  - All internals hidden: no α/artifact/schema controls; rank modes are "Smart" (engine default)
-    vs "Classic rules only" (`strategy.model:"heuristic"`).
+  - Redesigned with the TerraFlow design language: blue→cyan gradient header with live stat
+    pills, Cairo typography, light/dark themes, sidebar workflow (pick source), profile panel,
+    tier-colored result cards with score rings, signal chips, component mini-bars, AMS-style
+    detail modal, print stylesheet.
+  - Fully descriptor-driven and domain-agnostic: labels, collections, taxonomy and counts all
+    come from `GET /api/domains/:name`; a header selector switches between any registered
+    domains — nothing real-estate specific remains in the UI code.
+  - Flow: pick what to match (searchable list) → result count / minimum match % / Smart vs
+    Classic ranking → ranked match cards with reasons, updating live on every change.
   - Every rendered reason comes from real engine output (`tags`, `breakdown`,
     `explanation.text/factors`) — nothing fabricated; tag classifier handles leading **and**
     trailing ✓/✕ markers (Arabic engine output).
-  - Opening a match's details fires a real `view_details` engagement event; the header pill
-    shows personalization level from the live α trust curve.
+  - Opening a match's details fires a real `view_details` engagement event; the header shows
+    personalization level from the live α trust curve.
 - Engine additions backing the UI (additive, read-only): `GET /api/store/:collection[/:id]`
   restricted to domain-declared collections.
 

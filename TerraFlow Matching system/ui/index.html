@@ -3,41 +3,67 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Match Lab</title>
+  <title>Match Lab — TerraFlow Matching Engine</title>
   <link rel="stylesheet" href="/styles/app.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Match Lab</span>
-      <span class="hint">find the best matches, with reasons</span>
-    </div>
-    <div style="flex:1"></div>
 
-    <div class="learning-pill" id="learning-pill" style="display:none" title="">
-      <span class="lp-label">…</span>
-      <span class="lp-track"><span class="lp-fill"></span></span>
+<header class="hd">
+  <div class="brand">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>
+      </svg>
     </div>
+    <div>
+      <h1>Match Lab</h1>
+      <div class="sub">TerraFlow Matching Engine — match <em>anything</em> against <em>anything</em>, with reasons</div>
+    </div>
+  </div>
 
-    <button id="gear-btn" class="gear-btn" title="Engine connection" aria-label="Engine connection">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+  <div class="hstats">
+    <div class="hstat"><b id="stSources">—</b><span id="stSourcesLbl">entries</span></div>
+    <div class="hstat"><b id="stTargets">—</b><span id="stTargetsLbl">catalog</span></div>
+    <div class="hstat"><b id="stMatches">—</b><span>matches found</span></div>
+    <div class="hstat"><b id="stLearn">—</b><span>personalized</span></div>
+  </div>
+
+  <div class="hd-actions">
+    <select id="domainSel" class="domain-sel" title="Data domain" style="display:none"></select>
+    <button class="theme-btn" id="themeBtn" title="Toggle dark mode">🌙</button>
+    <button class="theme-btn" id="gear-btn" title="Engine connection" aria-label="Engine connection">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="3"></circle>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
       </svg>
     </button>
-  </header>
+  </div>
+</header>
 
-  <div id="fatal" class="banner-error" style="display:none; margin:14px 20px 0"></div>
+<div id="fatal" class="banner-error" style="display:none; margin:14px 22px 0"></div>
 
-  <main id="app" class="app-main" aria-live="polite">
-    <p class="hint" style="text-align:center; padding:60px 0">Loading Match Lab…</p>
-  </main>
+<div class="layout">
+  <aside class="side" id="sideCol" style="display:none">
+    <div class="side-head">
+      <div class="wf-step"><span class="wf-num">1</span><b id="sideTitle">Choose…</b></div>
+      <input type="search" id="sideSearch" placeholder="Search…" />
+    </div>
+    <div class="client-list" id="sideList"></div>
+  </aside>
 
-  <div id="drawer-root"></div>
-  <div id="toast-root" aria-live="assertive"></div>
+  <section class="main">
+    <p class="hint" style="text-align:center;padding:70px 0">Loading Match Lab…</p>
+  </section>
+</div>
 
-  <script type="module" src="/src/main.js"></script>
+<!-- modal -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="toast-root" aria-live="assertive"></div>
+
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

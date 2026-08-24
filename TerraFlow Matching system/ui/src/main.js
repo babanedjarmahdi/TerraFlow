@@ -1,5 +1,5 @@
 import { h } from "./ui/dom.js";
-import { toast } from "./ui/components.js";
+import { toast, closeModal } from "./ui/components.js";
 import { load, save } from "./core/store.js";
 import { EngineClient } from "./api/client.js";
 import { renderWorkspace } from "./views/workspace.js";
@@ -19,20 +19,23 @@ const app = {
   lastSourceDoc: null,
 
   updateLearning(alpha) {
-    const pill = document.getElementById("learning-pill");
-    if (!pill) return;
     const pct = Math.round((alpha ?? 0) * 100);
-    pill.style.display = "";
-    pill.querySelector(".lp-fill").style.width = `${pct}%`;
-    pill.querySelector(".lp-label").textContent =
-      pct === 0 ? "Learning your preferences…"
-        : pct >= 100 ? "Fully personalized"
-          : `Personalized ${pct}%`;
-    if (app.interactions > 0) {
-      pill.title = `${app.interactions} signal${app.interactions === 1 ? "" : "s"} from you so far`;
-    }
+    setStat("stLearn", pct === 0 ? "—" : `${pct}%`);
+    if (pct === 0 && app.interactions === 0) return;
+    document.getElementById("stLearn").title =
+      pct === 0 ? "not enough signals yet" : `α=${alpha?.toFixed?.(3) ?? alpha} · ${app.interactions} of your interactions`;
+  },
+
+  stat(key, value) {
+    if (key === "matches") setStat("stMatches", value);
+    else if (key === "sources") setStat("stSources", value);
   },
 };
+
+function setStat(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = String(value ?? "—");
+}
 
 function fatal(msg) {
   const el = document.getElementById("fatal");
@@ -43,60 +46,107 @@ function fatal(msg) {
 window.addEventListener("error", (e) => fatal(e.message));
 window.addEventListener("unhandledrejection", (e) => fatal(e.reason?.message ?? String(e.reason)));
 
-/* settings popover (engine address) */
-function buildSettings() {
-  const pop = h("div", { class: "gear-pop", style: "display:none" });
-  const input = h("input", { type: "text", value: "", spellcheck: "false" });
-  const status = h("span", { class: "hint" }, "");
-  async function reconnect(urlOverride) {
-    if (urlOverride) input.value = urlOverride;
-    const url = (urlOverride ?? input.value).trim().replace(/\/+$/, "");
-    if (!url) return;
-    try {
-      const c = new EngineClient({ baseUrl: url, apiKey: app.apiKey });
-      await c.health();
-      const { domains } = await c.listDomains();
-      Object.assign(app, { client: c, baseUrl: url, domains });
-      app.domain = domains.includes(app.domain) ? app.domain : domains[0] ?? null;
-      if (app.domain) {
-        app.descriptor = await c.domainDescriptor(app.domain);
-        save("domain", app.domain);
-      }
-      save("baseUrl", url);
-      status.textContent = "connected ✓";
-      status.className = "hint ok";
-      toast("Engine connected", "ok");
-      mount();
-    } catch (e) {
-      status.textContent = e.message;
-      status.className = "hint err";
-    }
-  }
-  pop.append(
-    h("div", { class: "field" }, h("label", {}, "Engine address"), input),
-    h("div", { class: "actions-row" },
-      h("button", { class: "primary sm", onclick: () => reconnect() }, "Reconnect"),
-      status),
-  );
-  return { pop, reconnect };
+/* ---------- theme ---------- */
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === "dark" ? "☀️" : "🌙";
+  save("theme", t);
 }
-const settings = buildSettings();
+applyTheme(load("theme", "light"));
+themeBtn.addEventListener("click", () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+/* ---------- gear popover (engine address) ---------- */
+const pop = h("div", { class: "gear-pop", style: "display:none" });
+const urlInput = h("input", { type: "text", spellcheck: "false" });
+const gearStatus = h("span", { style: "font-size:12px;color:var(--muted)" }, "");
+document.body.append(pop);
+
+async function reconnect(urlOverride) {
+  if (urlOverride) urlInput.value = urlOverride;
+  const url = (urlOverride ?? urlInput.value).trim().replace(/\/+$/, "");
+  if (!url) return false;
+  try {
+    const c = new EngineClient({ baseUrl: url, apiKey: app.apiKey });
+    await c.health();
+    Object.assign(app, { client: c, baseUrl: url });
+    const { domains } = await c.listDomains();
+    app.domains = domains;
+    fillDomainSelect();
+    save("baseUrl", url);
+    gearStatus.textContent = "connected ✓";
+    gearStatus.style.color = "var(--excellent)";
+    toast("Engine connected", "ok");
+    await loadDomain(load("domain", null));
+    return true;
+  } catch (e) {
+    gearStatus.textContent = e.message;
+    gearStatus.style.color = "var(--low)";
+    return false;
+  }
+}
+
+pop.append(
+  h("div", { style: "margin-bottom:10px" }, h("label", {}, "Engine address"), urlInput),
+  h("div", { class: "actions-row" },
+    h("button", {
+      class: "primary",
+      onclick: () => reconnect(),
+      style: "background:var(--primary);color:#fff;border:0;border-radius:10px;padding:8px 15px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit",
+    }, "Reconnect"),
+    gearStatus),
+);
+
 document.getElementById("gear-btn").addEventListener("click", () => {
-  const pop = settings.pop;
   const open = pop.style.display !== "none";
   pop.style.display = open ? "none" : "";
-  if (!open && !pop.isConnected) document.body.append(pop);
-  const r = document.getElementById("gear-btn").getBoundingClientRect();
-  pop.style.top = `${r.bottom + 8}px`;
-  pop.style.right = `${window.innerWidth - r.right}px`;
+  if (!open) {
+    urlInput.value = app.baseUrl ?? "";
+    const r = document.getElementById("gear-btn").getBoundingClientRect();
+    pop.style.top = `${r.bottom + 8}px`;
+    pop.style.right = `${window.innerWidth - r.right}px`;
+  }
 });
 
-function mount() {
-  if (!app.client || !app.descriptor) return;
-  document.getElementById("app").replaceChildren(renderWorkspace(app));
+/* ---------- domain selector ---------- */
+const domainSel = document.getElementById("domainSel");
+function fillDomainSelect() {
+  if (!app.domains.length) { domainSel.style.display = "none"; return; }
+  domainSel.style.display = "";
+  domainSel.replaceChildren(...app.domains.map((name) =>
+    h("option", { value: name, selected: name === app.domain }, name)));
+}
+domainSel.addEventListener("change", async () => {
+  save("domain", domainSel.value);
+  closeModal();
+  await loadDomain(domainSel.value);
+});
+
+async function loadDomain(name) {
+  if (!app.client) return;
+  if (!name || !app.domains.includes(name)) [name] = app.domains; // first run / stale pref
+  if (!name) return;
+  try {
+    app.domain = name;
+    app.descriptor = await app.client.domainDescriptor(name);
+    fillDomainSelect();
+    // header labels from the descriptor — generic by construction
+    setStat("stSourcesLbl", `${app.descriptor.source_type}s`);
+    setStat("stTargetsLbl", app.descriptor.target_collection.split("_").pop());
+    document.getElementById("sideCol").style.display = "";
+    document.querySelector(".main").replaceChildren(renderWorkspace(app));
+    // catalog count for the header
+    try {
+      const t = await app.client.entities(app.descriptor.target_collection, { limit: 1 });
+      setStat("stTargets", t.total ?? "?");
+    } catch { setStat("stTargets", "?"); }
+  } catch (e) {
+    fatal(`domain “${name}”: ${e.message}`);
+  }
 }
 
-/* boot */
+/* ---------- boot ---------- */
 (async function boot() {
   app.actorId = load("actorId", null) ?? (() => {
     const id = `visitor-${crypto.randomUUID().slice(0, 8)}`;
@@ -106,26 +156,14 @@ function mount() {
   app.baseUrl = load("baseUrl", null) ?? "http://127.0.0.1:8791";
   app.apiKey = load("apiKey", "") || null;
 
-  try {
-    const client = new EngineClient({ baseUrl: app.baseUrl, apiKey: app.apiKey });
-    await client.health();
-    app.client = client;
-    const { domains } = await client.listDomains();
-    app.domains = domains;
-    let domainPref = load("domain", null);
-    if (!domains.includes(domainPref)) domainPref = domains[0] ?? null;
-    if (domainPref) {
-      app.domain = domainPref;
-      app.descriptor = await client.domainDescriptor(domainPref);
-    }
-    mount();
-  } catch (e) {
-    // engine unreachable — show a human message with a retry button
-    document.getElementById("app").replaceChildren(
+  const ok = await reconnect(app.baseUrl);
+  if (!ok) {
+    document.querySelector(".main").replaceChildren(
       h("div", { class: "empty" },
         h("div", { class: "big" }, "The matching engine is not reachable."),
-        h("p", { class: "hint" }, `Tried ${app.baseUrl} — start it with: node server.ts`),
-        h("button", { class: "primary", onclick: () => location.reload() }, "Retry")),
+        h("p", { class: "ci-meta", style: "justify-content:center" }, `Tried ${app.baseUrl}`),
+        h("p", {}, h("code", {}, "node server.ts")),
+        h("button", { class: "print-btn", onclick: () => location.reload() }, "Retry")),
     );
   }
 })();

@@ -1,8 +1,8 @@
 import { h } from "./dom.js";
 import { toJson } from "../core/format.js";
-import { tagParts } from "../core/entity.js";
+import { tagParts, prettifyLabel } from "../core/entity.js";
 
-/* ---------- toast ---------- */
+/* ---------- toast / clipboard ---------- */
 export function toast(message, kind = "") {
   const root = document.getElementById("toast-root");
   const el = h("div", { class: `toast ${kind}` }, message);
@@ -24,73 +24,103 @@ export async function copyText(text) {
   }
 }
 
+/* ---------- band palette (TerraFlow tiers) ---------- */
+export function tierOf(percent) {
+  return percent >= 80 ? "strong" : percent >= 60 ? "good" : percent >= 40 ? "partial" : percent > 0 ? "weak" : "none";
+}
+const TIER_COLOR = { strong: "var(--excellent)", good: "var(--good)", partial: "var(--medium)", weak: "var(--low)", none: "var(--border)" };
+
 /* ---------- score ring ---------- */
-const BAND_COLOR = { strong: "var(--good)", good: "#7bc86c", partial: "var(--warn)", weak: "var(--text-faint)", none: "var(--line)" };
 export function scoreRing(percent, size = 64) {
-  const p = Math.max(0, Math.min(100, percent ?? 0));
-  const color = BAND_COLOR[percent >= 80 ? "strong" : percent >= 60 ? "good" : percent >= 40 ? "partial" : percent > 0 ? "weak" : "none"];
+  const p = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
+  const color = TIER_COLOR[tierOf(p)];
   return h("div", {
-    class: "score-ring",
-    style: `--pct:${p};--ring:${color};width:${size}px;height:${size}px;font-size:${Math.round(size / 4)}px`,
+    class: "score-wrap",
+    style: `background:conic-gradient(${color} calc(${p} * 1%), var(--border) 0); border-radius:50%`,
     role: "img",
-    "aria-label": `${Math.round(p)}% match`,
-  }, h("span", {}, `${Math.round(p)}%`));
+    "aria-label": `${p}% match`,
+  },
+    h("div", {
+      class: "score-num",
+      style: `position:absolute;inset:5px;background:var(--card);border-radius:50%;font-size:${Math.round(size / 4.4)}px`,
+    }, String(p)),
+  );
 }
 
-/* ---------- why-list from real engine tags ---------- */
-export function whyList(tags) {
+/* ---------- engine tags as chips ---------- */
+export function tagChips(tags) {
   if (!tags || !tags.length) return null;
-  return h("ul", { class: "why-list" }, tags.map((t) => {
+  return h("div", { class: "tags" }, tags.map((t) => {
     const { kind, text } = tagParts(t);
-    const icon = kind === "good" ? "✓" : kind === "partial" ? "~" : kind === "weak" ? "✕" : "•";
-    return h("li", { class: `why-${kind}`, dir: "auto" }, h("span", { class: "why-icon" }, icon), h("span", {}, text));
+    const cls = kind === "good" ? "ok" : kind === "partial" ? "warn" : kind === "weak" ? "bad" : "";
+    return h("span", { class: `tag ${cls}`, dir: "auto" }, text);
   }));
 }
 
-/* ---------- component bars (labels come from engine response keys) ---------- */
-import { prettifyLabel } from "../core/entity.js";
+/* ---------- component bars ---------- */
 export function breakdownBars(breakdown = {}) {
-  const entries = Object.entries(breakdown);
-  if (!entries.length) return h("p", { class: "hint" }, "The engine did not provide a component breakdown for this item.");
-  return h("div", { class: "bd-list" }, entries.map(([k, v]) =>
-    h("div", { class: "factor-row" },
-      h("span", { class: "factor-name", dir: "auto", title: k }, prettifyLabel(k)),
-      h("div", { class: "factor-track" },
-        h("div", { class: "factor-bar", style: `left:0;width:${Math.min(100, Math.max(0, v * 100)).toFixed(1)}%;background:${BAND_COLOR[v >= .8 ? "strong" : v >= .6 ? "good" : v >= .4 ? "partial" : "weak"]}` })),
-      h("span", { class: "factor-val" }, typeof v === "number" ? Math.round(v * 100) + "%" : String(v)),
-    )));
+  const entries = Object.entries(breakdown).slice(0, 6);
+  if (!entries.length) return h("p", { style: "color:var(--muted);font-size:12.5px" }, "No component breakdown for this item.");
+  return h("div", { class: "bars" }, entries.map(([k, v]) => {
+    const pct = Math.max(0, Math.min(100, (Number(v) || 0) * 100));
+    const color = TIER_COLOR[tierOf(pct)];
+    return h("div", { class: "brow" },
+      h("label", { dir: "auto", title: k }, prettifyLabel(k)),
+      h("div", { class: "track" }, h("div", { class: "fill", style: `width:${pct}%;background:${color}` })),
+      h("span", { class: "bval" }, `${Math.round(pct)}%`));
+  }));
 }
 
-/* ---------- attribute table ---------- */
+export function factorBars(factors = []) {
+  if (!factors.length) return null;
+  const max = Math.max(...factors.map((f) => Math.abs(f.contribution ?? 0)), 1e-9);
+  return h("div", {}, factors.map((f) => {
+    const w = (Math.abs(f.contribution ?? 0) / max) * 100;
+    const pos = (f.contribution ?? 0) >= 0;
+    return h("div", { class: "factor-row" },
+      h("span", { class: "factor-name", title: f.feature }, prettifyLabel(String(f.feature).replace(/^.*?_/, ""))),
+      h("div", { class: "factor-track" },
+        h("div", { class: "factor-bar", style: `width:${w.toFixed(1)}%;background:${pos ? "var(--primary)" : "var(--low)"}` })),
+      h("span", { class: "factor-val" }, (f.contribution ?? 0).toFixed(3)),
+    );
+  }));
+}
+
+/* ---------- attribute tiles / table ---------- */
+export function fieldTiles(fields) {
+  if (!fields.length) return null;
+  return h("div", { class: "profile-grid" }, fields.map((f) =>
+    h("div", { class: "p-field" }, h("b", {}, f.label), h("span", { dir: "auto" }, f.value))));
+}
+
 export function attrTable(fields) {
-  if (!fields.length) return h("p", { class: "hint" }, "No additional details available.");
+  if (!fields.length) return h("p", { style: "color:var(--muted);font-size:12.5px" }, "No additional details.");
   return h("dl", { class: "kv" },
     fields.map((f) => [h("dt", { dir: "auto" }, f.label), h("dd", { dir: "auto" }, f.value)]).flat());
 }
 
-/* ---------- drawer ---------- */
-export function closeDrawer() {
-  document.getElementById("drawer-root").replaceChildren();
+/* ---------- modal (AMS-style) ---------- */
+export function closeModal() {
+  document.getElementById("modalBack").classList.remove("open");
 }
 
-export function openDrawer(title, sections) {
-  closeDrawer();
-  const scrim = h("div", { class: "drawer-scrim", onclick: closeDrawer });
-  const drawer = h("aside", { class: "drawer", role: "dialog", "aria-label": String(title) },
-    h("div", { class: "drawer-head" },
-      h("h3", { dir: "auto" }, title),
-      h("button", { class: "ghost", onclick: closeDrawer }, "Close"),
-    ),
-    h("div", { class: "drawer-body" }, sections),
+export function openModal(title, sections) {
+  const back = document.getElementById("modalBack");
+  const box = document.getElementById("modalBox");
+  box.replaceChildren(
+    h("button", { class: "m-close", onclick: closeModal, "aria-label": "close" }, "✕"),
+    h("h3", { dir: "auto" }, title),
+    ...sections.filter(Boolean),
   );
-  document.getElementById("drawer-root").append(scrim, drawer);
+  back.classList.add("open");
+  back.onclick = (e) => { if (e.target === back) closeModal(); };
   document.addEventListener("keydown", function esc(e) {
-    if (e.key === "Escape") { closeDrawer(); document.removeEventListener("keydown", esc); }
+    if (e.key === "Escape") { closeModal(); document.removeEventListener("keydown", esc); }
   });
 }
 
 export function jsonSection(value) {
-  return h("details", { class: "preview" },
-    h("summary", {}, "engine data for this item"),
-    h("pre", { class: "json", style: "margin-top:8px" }, toJson(value)));
+  return h("details", { class: "preview m-section" },
+    h("summary", {}, "Engine data for this match"),
+    h("pre", { class: "json" }, toJson(value)));
 }
