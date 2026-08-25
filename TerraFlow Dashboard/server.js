@@ -432,6 +432,45 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (req.method === 'POST' && route === '/api/import-excel-file') {
+    try {
+      const { dataUrl } = await readBody(req);
+      if (!dataUrl || !dataUrl.startsWith('data:')) return json(res, 400, { error: 'ملف غير صالح' });
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length > 10 * 1024 * 1024) return json(res, 413, { error: 'الملف أكبر من 10MB' });
+      const tmp = path.join(ROOT, '_upload_tmp.xlsx');
+      fs.writeFileSync(tmp, buf);
+      const data = extractFromExcel(tmp);
+      try { fs.unlinkSync(tmp); } catch {}
+      // merge: add only records not already present (by id for props, by name for clients)
+      const existingPropIds = new Set(db.properties.map(p => normalizeAr(p.id)));
+      const existingClientNames = new Set(db.clients.map(c => normalizeAr(c.name)));
+      let addedProps = 0, addedClients = 0;
+      for (const p of data.properties) {
+        if (!existingPropIds.has(normalizeAr(p.id))) { p._rowId = 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); p.createdAt = new Date().toISOString(); db.properties.push(p); addedProps++; }
+      }
+      for (const c of data.clients) {
+        if (!existingClientNames.has(normalizeAr(c.name))) { c._rowId = 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); c.createdAt = new Date().toISOString(); db.clients.push(c); addedClients++; }
+      }
+      // calls & followups: append all if not duplicate (by client+date)
+      const callKeys = new Set(db.calls.map(x => x.client + '|' + x.date));
+      for (const x of data.calls) {
+        const k = x.client + '|' + x.date;
+        if (!callKeys.has(k)) { x._rowId = 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); db.calls.push(x); }
+      }
+      db.meta.updatedAt = new Date().toISOString();
+      audit('استيراد Excel (رفع)', `+${addedProps} عقار +${addedClients} عميل`);
+      saveDb(); scheduleExcelSync();
+      return json(res, 200, { ok: true, added: { properties: addedProps, clients: addedClients }, total: { properties: db.properties.length, clients: db.clients.length } });
+    } catch (e) { return json(res, 500, { error: e.message }); }
+  }
+
+  if (req.method === 'POST' && route === '/api/sync-now') {
+    writeLiveExcel();
+    return json(res, 200, { ok: true, at: new Date(lastExcelWrite).toISOString() });
+  }
+
   if (req.method === 'GET' && route === '/api/health') {
     return json(res, 200, { ok: true, version: db.meta.version || 2, updatedAt: db.meta.updatedAt || null, autoSyncExcel: db.meta.autoSyncExcel !== false });
   }

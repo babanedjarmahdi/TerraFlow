@@ -1,5 +1,5 @@
 # TerraFlow CRM — Complete Documentation
-> **Version 2.2** · 2026-08-25 · Local-first Arabic Real Estate CRM
+> **Version 2.3** · 2026-08-25 · Local-first Arabic Real Estate CRM
 > Source Excel: `CRM_GPT_Immobilier_Employees_V8_10_2_2.xlsx`
 > **Maintenance:** This doc is updated after every task — see [Changelog](#15-changelog--maintenance-log) for history.
 
@@ -567,7 +567,7 @@ Print: `@media print` hides sidebar/toasts/filters/pager, shows modal full-width
 
 ---
 
-*End of documentation — TerraFlow CRM v2.2 · Generated 2026-08-25 · All 18 tracked files documented.*
+*End of documentation — TerraFlow CRM v2.3 · Generated 2026-08-25 · All 18 tracked files documented.*
 
 ---
 
@@ -578,6 +578,7 @@ Print: `@media print` hides sidebar/toasts/filters/pager, shows modal full-width
 | 2026-08-25 | 2.1 | Initial exhaustive docs covering all 18 files, 5 Excel sheets, 12 API endpoints, 9 views | `DOCS.md` created (47 395 B) |
 | 2026-08-25 | 2.1.1 | Added maintenance policy: docs updated after every task | `DOCS.md` header + TOC |
 | 2026-08-25 | 2.2 | **DB is truth — auto-sync to Excel:** every mutation debounces (700ms) a rebuild of `CRM_Export/TerraFlow_live.xlsx` + mirror to Desktop source with `.backup-YYYY-MM-DD.xlsx`; **every cell inline-editable** (double-click → input → Enter/Esc) on Properties table; new Settings card for sync toggles + `GET/POST /api/settings` | `server.js:8-12,26-52,74-120,220-280`, `app.js:500-566,568-610`, `index.html:288-320`, `styles.css:242-255`, `DOCS.md` |
+| 2026-08-25 | 2.3 | **Every info editable inline:** Properties (location/area/price/owner/phone) + Clients (phone/location/details/notes) via double-click → textarea/input → `POST /api/save`; **Excel drag-drop import** (`POST /api/import-excel-file` base64 → merge); `POST /api/sync-now` force sync; extended `GET/POST /api/settings` + Settings sync card; architecture aligned to `New folder (2)/docs/ARCHITECTURE_PLAN.md` (Standard JSON truth, Excel as output adapter) | `server.js:8-80,230-350`, `app.js:595-650,649-685`, `index.html:296-315`, `styles.css:242-268`, `DOCS.md` |
 
 **Policy going forward:** After any code/task (new view, API endpoint, file added/removed, or behavior change), this doc is updated in the same commit — version bumped (`2.1.x`), date refreshed, changelog row appended, and affected section(s) rewritten.
 

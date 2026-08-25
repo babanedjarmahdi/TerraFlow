@@ -64,6 +64,7 @@ const App = {
     this.bindFilters();
     this.bindPalette();
     this.bindRestore();
+    this.bindExcelDrop();
     this.renderAll();
   },
 
@@ -516,12 +517,12 @@ const App = {
         <td><span class="mono tag t-blue linkish" data-open="${esc(p._rowId)}">${esc(p.id)}</span></td>
         <td>${esc(p.type)}</td>
         <td>${statusTag(p.status)}</td>
-        <td class="editable" data-field="location" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.location || '—')}</td>
-        <td class="editable num" data-field="area" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${p.area != null && p.area !== '' ? fmt(+p.area) : '—'}</td>
-        <td class="editable" data-field="priceText" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.priceText || (p.priceNum ? fmt(p.priceNum) : '')) || '—'}${p.priceEstimate ? ' <span class="tag t-gray">تقديري</span>' : ''}</td>
-        <td class="editable" data-field="owner" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.owner || '—')}</td>
+        <td class="editable" data-collection="properties" data-field="location" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.location || '—')}</td>
+        <td class="editable num" data-collection="properties" data-field="area" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${p.area != null && p.area !== '' ? fmt(+p.area) : '—'}</td>
+        <td class="editable" data-collection="properties" data-field="priceText" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.priceText || (p.priceNum ? fmt(p.priceNum) : '')) || '—'}${p.priceEstimate ? ' <span class="tag t-gray">تقديري</span>' : ''}</td>
+        <td class="editable" data-collection="properties" data-field="owner" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل">${esc(p.owner || '—')}</td>
         <td>${statusTag(p.seller)}</td>
-        <td class="editable" data-field="phone" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل"><span class="mono">${esc(p.phone || '—')}</span></td>
+        <td class="editable" data-collection="properties" data-field="phone" data-rowid="${esc(p._rowId)}" title="انقر مرتين للتعديل"><span class="mono">${esc(p.phone || '—')}</span></td>
         <td>${dateFmt(p.dateAdded)}</td>
         <td>${(p.photos && p.photos.length) ? `<img class="thumb" src="${esc(p.photos[0])}" onclick="App.showProp360('${esc(p._rowId)}')">` : '<span style="opacity:.3">—</span>'}</td>
         <td style="white-space:nowrap">
@@ -563,7 +564,7 @@ const App = {
       cb.checked ? this.selected.add(cb.dataset.rowid) : this.selected.delete(cb.dataset.rowid);
       this.renderPropsTable();
     }));
-    this.bindInlineEditors('properties');
+    this.bindInlineEditors();
   },
 
   clearSelection() {
@@ -592,42 +593,53 @@ const App = {
     this.renderAll();
   },
 
-  bindInlineEditors(collection) {
+  bindInlineEditors() {
     if (!this.online) return;
-    document.querySelectorAll('td.editable').forEach(td => {
-      td.addEventListener('dblclick', async () => {
-        if (td.classList.contains('editing')) return;
-        const field = td.dataset.field;
-        const rowId = td.dataset.rowid;
-        const col = collection || 'properties';
+    document.querySelectorAll('.editable').forEach(el => {
+      if (el.dataset.bound) return;
+      el.dataset.bound = '1';
+      el.addEventListener('dblclick', async () => {
+        if (el.classList.contains('editing')) return;
+        const field = el.dataset.field;
+        const rowId = el.dataset.rowid;
+        const col = el.dataset.collection || 'properties';
         const rec = this.S[col].find(r => r._rowId === rowId);
         if (!rec) return;
         const raw = rec[field] ?? '';
         const cur = String(raw);
-        td.classList.add('editing');
+        el.classList.add('editing');
         const isNum = field === 'area';
-        td.innerHTML = `<input class="inline-input" value="${esc(cur)}" ${isNum ? 'type="number" min="0"' : ''}>`;
-        const inp = td.querySelector('input');
+        const isLong = ['details','notes','result','suggestions'].includes(field);
+        if (isLong) el.innerHTML = `<textarea class="inline-textarea">${esc(cur)}</textarea>`;
+        else el.innerHTML = `<input class="${isNum?'inline-input':'inline-input'}" value="${esc(cur)}" ${isNum ? 'type="number" min="0"' : ''}>`;
+        const inp = el.querySelector('input,textarea');
         inp.focus(); try { inp.select(); } catch {}
         let done = false;
+        const rerender = () => {
+          if (col === 'properties') { this.renderPropsTable(); this.renderOverview(); }
+          else if (col === 'clients') this.renderClients();
+          else if (col === 'calls') this.renderCalls();
+          else if (col === 'followups') this.renderFollowup();
+          else this.renderAll();
+        };
         const finish = async (save) => {
           if (done) return; done = true;
           const val = inp.value.trim();
-          td.classList.remove('editing');
-          if (!save || val === cur) { this.renderPropsTable(); return; }
+          el.classList.remove('editing');
+          if (!save || val === cur) { rerender(); return; }
           const patch = {};
           patch[field] = isNum ? (val === '' ? null : parseFloat(val)) : val;
-          if (isNum && patch[field] !== null && !isFinite(patch[field])) { this.toast('قيمة رقمية غير صالحة', 'err'); this.renderPropsTable(); return; }
+          if (isNum && patch[field] !== null && !isFinite(patch[field])) { this.toast('قيمة رقمية غير صالحة', 'err'); rerender(); return; }
           try {
             const { record: saved } = await api('save', { method: 'POST', body: JSON.stringify({ collection: col, record: Object.assign({ _rowId: rowId }, patch) }) });
             Object.assign(rec, saved);
             this.toast('تم الحفظ ✓', 'ok');
-            this.renderPropsTable();
-          } catch (e) { this.toast(e.message, 'err'); this.renderPropsTable(); }
+            rerender();
+          } catch (e) { this.toast(e.message, 'err'); rerender(); }
         };
         inp.addEventListener('blur', () => finish(true));
         inp.addEventListener('keydown', e => {
-          if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+          if (e.key === 'Enter' && !isLong) { e.preventDefault(); finish(true); }
           if (e.key === 'Escape') { e.preventDefault(); finish(false); }
         });
       });
@@ -656,11 +668,11 @@ const App = {
           <h4>${esc(c.name)}</h4>
           ${statusTag(c.status)}
         </div>
-        <div class="cc-row">📞 <b class="mono">${esc(c.phone || '—')}</b></div>
+        <div class="cc-row editable" data-collection="clients" data-field="phone" data-rowid="${esc(c._rowId)}" title="انقر مرتين للتعديل">📞 <b class="mono">${esc(c.phone || '—')}</b></div>
         <div class="cc-row">🎯 يطلب: <b>${esc(c.wantedType)}</b> · سُجّل: ${dateFmt(c.regDate)}</div>
-        <div class="cc-row">📍 <b>${esc(c.location || 'غير محدد')}</b></div>
-        ${c.details ? `<div class="cc-row">📝 ${esc(c.details)}</div>` : ''}
-        ${c.notes ? `<div class="cc-row">🗒️ ${esc(c.notes)}</div>` : ''}
+        <div class="cc-row editable" data-collection="clients" data-field="location" data-rowid="${esc(c._rowId)}" title="انقر مرتين للتعديل">📍 <b>${esc(c.location || 'غير محدد')}</b></div>
+        ${`<div class="cc-row editable" data-collection="clients" data-field="details" data-rowid="${esc(c._rowId)}" title="انقر مرتين للتعديل">📝 ${esc(c.details || '— (انقر للتعديل)')}</div>`}
+        ${c.notes ? `<div class="cc-row editable" data-collection="clients" data-field="notes" data-rowid="${esc(c._rowId)}" title="انقر مرتين للتعديل">🗒️ ${esc(c.notes)}</div>` : `<div class="cc-row editable" data-collection="clients" data-field="notes" data-rowid="${esc(c._rowId)}" title="انقر مرتين للتعديل" style="opacity:.5">🗒️ — (انقر لإضافة ملاحظة)</div>`}
         <div class="cc-tags">
           <span class="tag ${c.stage !== 'جديد' ? 't-cyan' : 't-gray'}">${esc(c.stage)}</span>
           ${this.online ? `
@@ -671,6 +683,7 @@ const App = {
           : ''}
         </div>
       </article>`).join('');
+    this.bindInlineEditors();
   },
 
   /* ================= ENGINE ================= */
@@ -917,9 +930,31 @@ const App = {
   },
 
   /* ================= SETTINGS ================= */
-  renderSettings() {
+  async renderSettings() {
     const el = document.getElementById('employeesList');
     if (el) el.innerHTML = this.employees().map(e => `<span class="chip"><b>${esc(e)}</b></span>`).join('');
+    // sync toggles (DB is truth → Excel is output)
+    try {
+      const s = await api('settings');
+      const a = document.getElementById('syncExcelToggle');
+      const b = document.getElementById('mirrorSourceToggle');
+      if (a) { a.checked = s.autoSyncExcel; if (!a.dataset.bound) { a.dataset.bound='1'; a.addEventListener('change', async () => { await api('settings', { method:'POST', body: JSON.stringify({ autoSyncExcel: a.checked }) }); this.toast('تم حفظ إعدادات المزامنة ✓','ok'); }); } }
+      if (b) { b.checked = s.mirrorToSource; if (!b.dataset.bound) { b.dataset.bound='1'; b.addEventListener('change', async () => { await api('settings', { method:'POST', body: JSON.stringify({ mirrorToSource: b.checked }) }); this.toast('تم حفظ إعدادات المزامنة ✓','ok'); }); } }
+      const ls = document.getElementById('lastSync');
+      if (ls) ls.textContent = s.lastExcelWrite ? new Date(s.lastExcelWrite).toLocaleString('en-GB') : '—';
+      const lp = document.getElementById('livePath');
+      if (lp) lp.textContent = s.livePath || '—';
+    } catch {}
+  },
+
+  async forceSync() {
+    try {
+      this.toast('جاري المزامنة...','ok');
+      const r = await api('sync-now', { method:'POST', body: '{}' });
+      const ls = document.getElementById('lastSync');
+      if (ls) ls.textContent = new Date(r.at).toLocaleString('en-GB');
+      this.toast('تمت المزامنة ✓ — ' + (r.at ? new Date(r.at).toLocaleString('en-GB') : ''), 'ok');
+    } catch(e) { this.toast(e.message,'err'); }
   },
 
   addEmployee() {
@@ -1506,6 +1541,31 @@ ${lines.join('\n')}
         this.toast('تمت الاستعادة ✓', 'ok');
       } catch (e) { this.toast('فشل الاستعادة: ' + e.message, 'err'); }
     });
+  },
+
+  bindExcelDrop() {
+    const drop = document.getElementById('excelDrop');
+    const inp = document.getElementById('excelUpload');
+    if (!drop || !inp) return;
+    const handle = async (file) => {
+      if (!file) return;
+      if (!file.name.match(/\.xlsx?$/i)) return this.toast('الملف يجب أن يكون Excel (.xlsx)', 'err');
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          this.toast('جاري استيراد Excel...', 'ok');
+          const res = await api('import-excel-file', { method: 'POST', body: JSON.stringify({ dataUrl: reader.result }) });
+          this.S = await api('state');
+          this.refreshSelects(); this.renderAll();
+          this.toast(`تم الاستيراد: +${res.added.properties} عقار +${res.added.clients} عميل ✓`, 'ok');
+        } catch (e) { this.toast(e.message, 'err'); }
+      };
+      reader.readAsDataURL(file);
+    };
+    inp.addEventListener('change', () => { handle(inp.files[0]); inp.value=''; });
+    ;['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor='var(--accent)'; }));
+    ;['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor=''; }));
+    drop.addEventListener('drop', e => { e.preventDefault(); handle(e.dataTransfer.files[0]); });
   },
 
   showModal(html) {

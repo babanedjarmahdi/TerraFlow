@@ -301,6 +301,11 @@
         </label>
         <button class="btn ghost" onclick="App.reseed()">🔄 استيراد من الإكسل (استبدال)</button>
         <button class="btn ghost" onclick="App.mergeExcel()">➕ دمج من الإكسل (إضافة الجديد فقط)</button>
+        <div id="excelDrop" style="margin-top:12px;border:1.5px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:border-color .15s">
+          <div style="font-size:22px">📤</div>
+          <div style="font-size:12.5px;color:var(--muted)">اسحب ملف Excel هنا أو <label style="color:var(--accent);cursor:pointer;text-decoration:underline">اختر ملف<input type="file" id="excelUpload" accept=".xlsx,.xls" style="display:none"></label></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">يقبل .xlsx — يدمج الجديد فقط (لا يحذف الموجود)</div>
+        </div>
       </article>
 
       <article class="card set-card">
