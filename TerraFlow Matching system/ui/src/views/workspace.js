@@ -39,16 +39,16 @@ export function renderWorkspace(app) {
     const items = q ? sources.filter((s) => JSON.stringify(s).toLowerCase().includes(q)) : sources;
     listEl.replaceChildren(...(items.length
       ? items.slice(0, 80).map((doc) => h("button", {
-          class: `client-item${selected && selected.id === doc.id ? " active" : ""}`,
+          class: `nav-item${selected && selected.id === doc.id ? " active" : ""}`,
           type: "button",
           onclick: () => selectSource(doc),
         },
-          h("div", { class: "ci-info" },
-            h("div", { class: "ci-name", dir: "auto" }, pickTitle(doc)),
-            h("div", { class: "ci-meta" }, attrSummary(doc, 2).map((f) =>
+          h("div", { class: "ni-info" },
+            h("div", { class: "ni-name", dir: "auto" }, pickTitle(doc)),
+            h("div", { class: "ni-meta" }, attrSummary(doc, 2).map((f) =>
               h("span", { dir: "auto" }, f.value)))),
         ))
-      : [h("p", { style: "color:var(--muted);padding:14px;font-size:12.5px" },
+      : [h("p", { style: "color:var(--text-3);padding:14px;font-size:12.5px" },
           sources.length ? "Nothing matches that search." : "Loading…")]));
   }
 
@@ -62,7 +62,7 @@ export function renderWorkspace(app) {
       app.stat("sources", sources.length);
       return true;
     } catch (e) {
-      listEl.replaceChildren(h("div", { class: "banner-error", style: "margin:8px" }, `Could not load the list: ${e.message}`));
+      listEl.replaceChildren(h("div", { class: "error-banner", style: "margin:8px" }, `Could not load the list: ${e.message}`));
       return false;
     }
   }
@@ -83,9 +83,9 @@ export function renderWorkspace(app) {
   function paintProfile() {
     if (!selected) { profileBox.replaceChildren(); return; }
     profileBox.replaceChildren(
-      h("div", { class: "profile" },
+      h("div", { class: "profile-card" },
         h("h2", { dir: "auto" }, pickTitle(selected)),
-        h("div", { class: "p-sub", dir: "auto" }, `${d.source_type} · ${d.name} domain`),
+        h("div", { class: "pc-sub", dir: "auto" }, `${d.source_type} · ${d.name} domain`),
         fieldTiles(attrSummary(selected, 8))),
     );
   }
@@ -120,19 +120,19 @@ export function renderWorkspace(app) {
   }
 
   /* ================= results (live) ================= */
-  const resHead = h("div", { class: "sec-title" });
+  const resHead = h("div", { class: "section-header" });
   const resBox = h("div", {});
 
   function showRunning() {
-    resHead.replaceChildren(h("span", { class: "wf-num" }, "3"), h("b", {}, "Matches"));
-    resBox.replaceChildren(h("p", { style: "text-align:center;padding:34px;color:var(--muted)" },
+    resHead.replaceChildren(h("span", { class: "step-num" }, "3"), h("b", {}, "Matches"));
+    resBox.replaceChildren(h("p", { class: "hint" },
       h("span", { class: "spin" }), " finding best matches…"));
   }
   function showError(e) {
     resBox.replaceChildren(
-      h("div", { class: "banner-error" }, e.message),
+      h("div", { class: "error-banner" }, e.message),
       h("div", { style: "margin-top:10px" },
-        h("button", { class: "print-btn", onclick: () => scheduleRun(0) }, "Try again")),
+        h("button", { class: "btn ghost sm", onclick: () => scheduleRun(0) }, "Try again")),
     );
   }
 
@@ -167,10 +167,10 @@ export function renderWorkspace(app) {
     const percents = r.items.map((i) => i.percent ?? 0);
     const excellent = percents.filter((p) => p >= 80).length;
     resHead.replaceChildren(
-      h("span", { class: "wf-num" }, "3"),
+      h("span", { class: "step-num" }, "3"),
       h("b", {}, r.items.length ? `${r.items.length} matches` : "No matches"),
-      excellent ? h("span", { class: "tag ok" }, `${excellent} ≥ 80%`) : null,
-      percents.length ? h("span", { class: "ci-meta" }, `top ${Math.max(...percents)}% · ${r.timing_ms}ms`) : null,
+      excellent ? h("span", { class: "badge ok" }, `${excellent} \u2265 80%`) : null,
+      percents.length ? h("span", { class: "meta" }, `top ${Math.max(...percents)}% \u00b7 ${r.timing_ms}ms`) : null,
     );
     app.stat("matches", String(r.items.length));
     if (!r.items.length) {
@@ -179,7 +179,7 @@ export function renderWorkspace(app) {
         "Lower the minimum match percent."));
       return;
     }
-    resBox.replaceChildren(h("div", { class: "props" }, r.items.map((item, i) => matchCard(item, i))));
+    resBox.replaceChildren(h("div", { class: "results-grid" }, r.items.map((item, i) => matchCard(item, i))));
     hydrateDocs(r.items);
   }
 
@@ -189,17 +189,15 @@ export function renderWorkspace(app) {
       try { docCache.set(it.target_id, await app.client.entity(d.target_collection, it.target_id)); }
       catch { docCache.set(it.target_id, null); }
     }));
-    for (const el of resBox.querySelectorAll(".prop[data-tid]")) {
+    for (const el of resBox.querySelectorAll(".mc[data-tid]")) {
       const doc = docCache.get(el.dataset.tid);
       if (!doc || el.dataset.done) continue;
       el.dataset.done = "1";
-      const t = el.querySelector(".prop-id");
+      const t = el.querySelector(".mc-title");
       if (t) t.textContent = pickTitle(doc);
-      const g = el.querySelector(".prop-grid");
+      const g = el.querySelector(".mc-attrs");
       if (g) g.replaceChildren(...attrSummary(doc, 4).map((f) =>
         h("div", {}, h("b", {}, f.label), h("span", { dir: "auto" }, f.value))));
-      const loc = el.querySelector(".prop-loc");
-      if (loc) loc.remove();
     }
   }
 
@@ -247,33 +245,34 @@ export function renderWorkspace(app) {
   function matchCard(item, idx) {
     const tier = tierOf(item.percent ?? 0);
     const bd = Object.entries(item.breakdown ?? {}).slice(0, 4);
-    return h("article", { class: `prop tier-${tier}`, dataset: { tid: item.target_id } },
-      h("div", { style: "position:relative;width:64px;height:64px;flex-shrink:0" },
-        h("span", { class: "rank-chip" }, String(idx + 1)),
-        scoreRing(item.percent ?? 0, 64)),
-      h("div", { style: "flex:1;min-width:0" },
-        h("div", { class: "tier-label" }, TIER_LABEL[tier]),
-        h("button", { class: "prop-id linklike", dir: "auto", onclick: () => openItem(item) }, item.target_id),
-        h("div", { class: "prop-grid", style: "margin-top:7px" })),
+    return h("article", { class: `mc tier-${tier}`, dataset: { tid: item.target_id } },
+      h("div", { class: "mc-head" },
+        h("div", { style: "position:relative;width:64px;height:64px;flex-shrink:0" },
+          h("span", { class: "rank" }, String(idx + 1)),
+          scoreRing(item.percent ?? 0, 64)),
+        h("div", { class: "mc-info" },
+          h("div", { class: "mc-tier" }, TIER_LABEL[tier]),
+          h("button", { class: "mc-title", dir: "auto", onclick: () => openItem(item) }, item.target_id),
+          h("div", { class: "mc-attrs", style: "margin-top:7px" }))),
       tagChips(item.tags),
       bd.length
-        ? h("div", { class: "bars" }, bd.map(([k, v]) => {
+        ? h("div", { class: "mini-bars" }, bd.map(([k, v]) => {
             const pct = Math.max(0, Math.min(100, (Number(v) || 0) * 100));
-            return h("div", { class: "brow" },
+            return h("div", { class: "mb-row" },
               h("label", { dir: "auto", title: k }, prettify(k)),
-              h("div", { class: "track" },
-                h("div", { class: "fill", style: `width:${pct}%;background:${tierColor(pct)}` })),
-              h("span", { class: "bval" }, `${Math.round(pct)}%`));
+              h("div", { class: "mb-track" },
+                h("div", { class: "mb-fill", style: `width:${pct}%;background:${tierColor(pct)}` })),
+              h("span", { class: "mb-val" }, `${Math.round(pct)}%`));
           }))
         : null,
-      h("div", { class: "owner-row" },
-        h("span", { class: "ci-meta" }, `rank #${idx + 1}`),
-        h("button", { class: "icon-btn", onclick: () => openItem(item) }, "Why this match?")),
+      h("div", { class: "mc-footer" },
+        h("span", { class: "meta" }, `rank #${idx + 1}`),
+        h("button", { class: "btn ghost sm", onclick: () => openItem(item) }, "Why this match?")),
     );
   }
 
   function prettify(k) { return k.replace(/[_\-\s]+/g, " ").trim().replace(/\b\w/g, (c) => c.toUpperCase()); }
-  function tierColor(p) { return tierOf(p) === "strong" ? "var(--excellent)" : tierOf(p) === "good" ? "var(--good)" : tierOf(p) === "partial" ? "var(--medium)" : "var(--low)"; }
+  function tierColor(p) { return tierOf(p) === "strong" ? "var(--success)" : tierOf(p) === "good" ? "var(--accent)" : tierOf(p) === "partial" ? "var(--warning)" : "var(--error)"; }
 
   function exportCsv() {
     const esc = (v) => {
@@ -291,13 +290,13 @@ export function renderWorkspace(app) {
   const root = h("div", {},
     profileBox,
     h("div", { class: "toolbar" },
-      h("span", { class: "wf-step" }, h("span", { class: "wf-num" }, "2"), h("b", {}, "Looking for:")),
+      h("span", { class: "step-label" }, h("span", { class: "step-num" }, "2"), h("b", {}, "Looking for:")),
       kSel,
       h("span", { class: "range-pill" }, minRange, minLab),
-      h("span", { class: "seg" }, segSmart, segRules),
+      h("span", { class: "segmented" }, segSmart, segRules),
       h("span", { style: "flex:1" }),
-      h("button", { class: "print-btn", onclick: exportCsv }, "CSV"),
-      h("button", { class: "print-btn", onclick: () => copyText(toJson(app.lastRequest ?? {})) }, "Copy search"),
+      h("button", { class: "btn ghost sm", onclick: exportCsv }, "CSV"),
+      h("button", { class: "btn ghost sm", onclick: () => copyText(toJson(app.lastRequest ?? {})) }, "Copy search"),
     ),
     resHead,
     resBox,
@@ -310,11 +309,11 @@ export function renderWorkspace(app) {
     paintList();
     if (!(await ensureSources())) return;
     if (!sources.length) {
-      listEl.replaceChildren(h("p", { style: "color:var(--muted);padding:14px;font-size:12.5px" },
-        "The source collection is empty — nothing to match yet."));
+      listEl.replaceChildren(h("p", { style: "color:var(--text-3);padding:14px;font-size:12.5px" },
+        "The source collection is empty \u2014 nothing to match yet."));
       resBox.replaceChildren(h("div", { class: "empty" },
         h("div", { class: "big" }, "No entries to match."),
-        `Add data to “${d.source_collection}” and reload.`));
+        `Add data to "${d.source_collection}" and reload.`));
       return;
     }
     const saved = sources.find((s) => s.id === form.sourceId);

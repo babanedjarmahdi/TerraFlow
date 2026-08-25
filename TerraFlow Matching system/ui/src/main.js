@@ -20,10 +20,16 @@ const app = {
 
   updateLearning(alpha) {
     const pct = Math.round((alpha ?? 0) * 100);
-    setStat("stLearn", pct === 0 ? "—" : `${pct}%`);
-    if (pct === 0 && app.interactions === 0) return;
-    document.getElementById("stLearn").title =
-      pct === 0 ? "not enough signals yet" : `α=${alpha?.toFixed?.(3) ?? alpha} · ${app.interactions} of your interactions`;
+    const pill = document.getElementById("learnPill");
+    if (!pill) return;
+    if (pct === 0 && app.interactions === 0) {
+      pill.style.display = "none";
+      return;
+    }
+    pill.style.display = "";
+    pill.lastChild.textContent = pct === 0 ? "learning…" : `${pct}% personalized`;
+    pill.title =
+      pct === 0 ? "not enough signals yet" : `\u03B1=${alpha?.toFixed?.(3) ?? alpha} \u00b7 ${app.interactions} of your interactions`;
   },
 
   stat(key, value) {
@@ -32,9 +38,21 @@ const app = {
   },
 };
 
+/* status bar helpers */
+function setSb(msg, tone) {
+  const el = document.getElementById("sbMsg");
+  const dot = document.getElementById("sbDot");
+  if (el) el.textContent = msg;
+  if (dot) { dot.className = "dot"; if (tone) dot.classList.add(tone); }
+}
+function setSbMeta(text) {
+  const el = document.getElementById("sbMeta");
+  if (el) el.textContent = text;
+}
+
 function setStat(id, value) {
   const el = document.getElementById(id);
-  if (el) el.textContent = String(value ?? "—");
+  if (el) el.textContent = String(value ?? "\u2014");
 }
 
 function fatal(msg) {
@@ -50,23 +68,24 @@ window.addEventListener("unhandledrejection", (e) => fatal(e.reason?.message ?? 
 const themeBtn = document.getElementById("themeBtn");
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  themeBtn.textContent = t === "dark" ? "☀️" : "🌙";
+  themeBtn.textContent = t === "dark" ? "\u2600\uFE0F" : "\uD83C\uDF19";
   save("theme", t);
 }
-applyTheme(load("theme", "light"));
+applyTheme(load("theme", "dark"));
 themeBtn.addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 /* ---------- gear popover (engine address) ---------- */
 const pop = h("div", { class: "gear-pop", style: "display:none" });
 const urlInput = h("input", { type: "text", spellcheck: "false" });
-const gearStatus = h("span", { style: "font-size:12px;color:var(--muted)" }, "");
+const gearStatus = h("span", { style: "font-size:12px;color:var(--text-3)" }, "");
 document.body.append(pop);
 
 async function reconnect(urlOverride) {
   if (urlOverride) urlInput.value = urlOverride;
   const url = (urlOverride ?? urlInput.value).trim().replace(/\/+$/, "");
   if (!url) return false;
+  setSb("connecting\u2026", "warn");
   try {
     const c = new EngineClient({ baseUrl: url, apiKey: app.apiKey });
     await c.health();
@@ -75,14 +94,18 @@ async function reconnect(urlOverride) {
     app.domains = domains;
     fillDomainSelect();
     save("baseUrl", url);
-    gearStatus.textContent = "connected ✓";
-    gearStatus.style.color = "var(--excellent)";
+    gearStatus.textContent = "connected \u2713";
+    gearStatus.style.color = "var(--success)";
+    setSb("connected", "");
+    setSbMeta(url);
     toast("Engine connected", "ok");
     await loadDomain(load("domain", null));
     return true;
   } catch (e) {
     gearStatus.textContent = e.message;
-    gearStatus.style.color = "var(--low)";
+    gearStatus.style.color = "var(--error)";
+    setSb("disconnected", "err");
+    setSbMeta(url);
     return false;
   }
 }
@@ -90,11 +113,7 @@ async function reconnect(urlOverride) {
 pop.append(
   h("div", { style: "margin-bottom:10px" }, h("label", {}, "Engine address"), urlInput),
   h("div", { class: "actions-row" },
-    h("button", {
-      class: "primary",
-      onclick: () => reconnect(),
-      style: "background:var(--primary);color:#fff;border:0;border-radius:10px;padding:8px 15px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit",
-    }, "Reconnect"),
+    h("button", { class: "btn primary sm", onclick: () => reconnect() }, "Reconnect"),
     gearStatus),
 );
 
@@ -132,17 +151,15 @@ async function loadDomain(name) {
     app.descriptor = await app.client.domainDescriptor(name);
     fillDomainSelect();
     // header labels from the descriptor — generic by construction
-    setStat("stSourcesLbl", `${app.descriptor.source_type}s`);
-    setStat("stTargetsLbl", app.descriptor.target_collection.split("_").pop());
     document.getElementById("sideCol").style.display = "";
-    document.querySelector(".main").replaceChildren(renderWorkspace(app));
-    // catalog count for the header
+    document.getElementById("page").replaceChildren(renderWorkspace(app));
+    // catalog count for status bar
     try {
       const t = await app.client.entities(app.descriptor.target_collection, { limit: 1 });
-      setStat("stTargets", t.total ?? "?");
-    } catch { setStat("stTargets", "?"); }
+      setSbMeta(`${app.domain} \u00b7 ${t.total ?? "?"} targets`);
+    } catch { setSbMeta(app.domain); }
   } catch (e) {
-    fatal(`domain “${name}”: ${e.message}`);
+    fatal(`domain "${name}": ${e.message}`);
   }
 }
 
@@ -158,12 +175,12 @@ async function loadDomain(name) {
 
   const ok = await reconnect(app.baseUrl);
   if (!ok) {
-    document.querySelector(".main").replaceChildren(
+    document.getElementById("page").replaceChildren(
       h("div", { class: "empty" },
         h("div", { class: "big" }, "The matching engine is not reachable."),
-        h("p", { class: "ci-meta", style: "justify-content:center" }, `Tried ${app.baseUrl}`),
+        h("p", { class: "meta", style: "justify-content:center" }, `Tried ${app.baseUrl}`),
         h("p", {}, h("code", {}, "node server.ts")),
-        h("button", { class: "print-btn", onclick: () => location.reload() }, "Retry")),
+        h("button", { class: "btn ghost", onclick: () => location.reload() }, "Retry")),
     );
   }
 })();

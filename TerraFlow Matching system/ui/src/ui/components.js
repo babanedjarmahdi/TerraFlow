@@ -28,21 +28,21 @@ export async function copyText(text) {
 export function tierOf(percent) {
   return percent >= 80 ? "strong" : percent >= 60 ? "good" : percent >= 40 ? "partial" : percent > 0 ? "weak" : "none";
 }
-const TIER_COLOR = { strong: "var(--excellent)", good: "var(--good)", partial: "var(--medium)", weak: "var(--low)", none: "var(--border)" };
+const TIER_COLOR = { strong: "var(--success)", good: "var(--accent)", partial: "var(--warning)", weak: "var(--error)", none: "var(--border)" };
 
 /* ---------- score ring ---------- */
 export function scoreRing(percent, size = 64) {
   const p = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
   const color = TIER_COLOR[tierOf(p)];
   return h("div", {
-    class: "score-wrap",
+    class: "score-ring",
     style: `background:conic-gradient(${color} calc(${p} * 1%), var(--border) 0); border-radius:50%`,
     role: "img",
     "aria-label": `${p}% match`,
   },
     h("div", {
-      class: "score-num",
-      style: `position:absolute;inset:5px;background:var(--card);border-radius:50%;font-size:${Math.round(size / 4.4)}px`,
+      class: "sr-num",
+      style: `position:absolute;inset:5px;background:var(--bg-elevated);border-radius:50%;font-size:${Math.round(size / 4.2)}px`,
     }, String(p)),
   );
 }
@@ -50,24 +50,24 @@ export function scoreRing(percent, size = 64) {
 /* ---------- engine tags as chips ---------- */
 export function tagChips(tags) {
   if (!tags || !tags.length) return null;
-  return h("div", { class: "tags" }, tags.map((t) => {
+  return h("div", { class: "badges" }, tags.map((t) => {
     const { kind, text } = tagParts(t);
-    const cls = kind === "good" ? "ok" : kind === "partial" ? "warn" : kind === "weak" ? "bad" : "";
-    return h("span", { class: `tag ${cls}`, dir: "auto" }, text);
+    const cls = kind === "good" ? "ok" : kind === "partial" ? "warn" : kind === "weak" ? "err" : "";
+    return h("span", { class: `badge ${cls}`, dir: "auto" }, text);
   }));
 }
 
 /* ---------- component bars ---------- */
 export function breakdownBars(breakdown = {}) {
   const entries = Object.entries(breakdown).slice(0, 6);
-  if (!entries.length) return h("p", { style: "color:var(--muted);font-size:12.5px" }, "No component breakdown for this item.");
-  return h("div", { class: "bars" }, entries.map(([k, v]) => {
+  if (!entries.length) return h("p", { style: "color:var(--text-3);font-size:12.5px" }, "No component breakdown for this item.");
+  return h("div", { class: "mini-bars" }, entries.map(([k, v]) => {
     const pct = Math.max(0, Math.min(100, (Number(v) || 0) * 100));
     const color = TIER_COLOR[tierOf(pct)];
-    return h("div", { class: "brow" },
+    return h("div", { class: "mb-row" },
       h("label", { dir: "auto", title: k }, prettifyLabel(k)),
-      h("div", { class: "track" }, h("div", { class: "fill", style: `width:${pct}%;background:${color}` })),
-      h("span", { class: "bval" }, `${Math.round(pct)}%`));
+      h("div", { class: "mb-track" }, h("div", { class: "mb-fill", style: `width:${pct}%;background:${color}` })),
+      h("span", { class: "mb-val" }, `${Math.round(pct)}%`));
   }));
 }
 
@@ -80,7 +80,7 @@ export function factorBars(factors = []) {
     return h("div", { class: "factor-row" },
       h("span", { class: "factor-name", title: f.feature }, prettifyLabel(String(f.feature).replace(/^.*?_/, ""))),
       h("div", { class: "factor-track" },
-        h("div", { class: "factor-bar", style: `width:${w.toFixed(1)}%;background:${pos ? "var(--primary)" : "var(--low)"}` })),
+        h("div", { class: "factor-bar", style: `width:${w.toFixed(1)}%;background:${pos ? "var(--accent)" : "var(--error)"}` })),
       h("span", { class: "factor-val" }, (f.contribution ?? 0).toFixed(3)),
     );
   }));
@@ -90,16 +90,16 @@ export function factorBars(factors = []) {
 export function fieldTiles(fields) {
   if (!fields.length) return null;
   return h("div", { class: "profile-grid" }, fields.map((f) =>
-    h("div", { class: "p-field" }, h("b", {}, f.label), h("span", { dir: "auto" }, f.value))));
+    h("div", { class: "pf" }, h("b", {}, f.label), h("span", { dir: "auto" }, f.value))));
 }
 
 export function attrTable(fields) {
-  if (!fields.length) return h("p", { style: "color:var(--muted);font-size:12.5px" }, "No additional details.");
+  if (!fields.length) return h("p", { style: "color:var(--text-3);font-size:12.5px" }, "No additional details.");
   return h("dl", { class: "kv" },
     fields.map((f) => [h("dt", { dir: "auto" }, f.label), h("dd", { dir: "auto" }, f.value)]).flat());
 }
 
-/* ---------- modal (AMS-style) ---------- */
+/* ---------- modal ---------- */
 export function closeModal() {
   document.getElementById("modalBack").classList.remove("open");
 }
@@ -108,7 +108,7 @@ export function openModal(title, sections) {
   const back = document.getElementById("modalBack");
   const box = document.getElementById("modalBox");
   box.replaceChildren(
-    h("button", { class: "m-close", onclick: closeModal, "aria-label": "close" }, "✕"),
+    h("button", { class: "m-close", onclick: closeModal, "aria-label": "close" }, "\u2715"),
     h("h3", { dir: "auto" }, title),
     ...sections.filter(Boolean),
   );
