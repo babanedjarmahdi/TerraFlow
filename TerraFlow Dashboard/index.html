@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TerraFlow CRM | إدارة العقارات والعملاء</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="brand-logo">TF</div>
+    <div class="brand-text">
+      <h1>TerraFlow</h1>
+      <span>CRM العقارات</span>
+    </div>
+  </div>
+
+  <nav class="nav" id="mainNav">
+    <button class="nav-item active" data-view="tasks"><span class="ico">⏰</span>مهام اليوم<span class="badge red hidden" id="badgeTasks"></span></button>
+    <button class="nav-item" data-view="overview"><span class="ico">📊</span>نظرة عامة</button>
+    <button class="nav-item" data-view="properties"><span class="ico">🏠</span>العقارات<span class="badge" id="badgeProps"></span></button>
+    <button class="nav-item" data-view="clients"><span class="ico">👥</span>العملاء<span class="badge" id="badgeClients"></span></button>
+    <button class="nav-item" data-view="engine"><span class="ico">🔎</span>محرك البحث</button>
+    <button class="nav-item" data-view="calls"><span class="ico">📞</span>الاتصالات والزيارات<span class="badge amber" id="badgeCalls"></span></button>
+    <button class="nav-item" data-view="followup"><span class="ico">📋</span>المتابعة اليومية<span class="badge purple" id="badgeFu"></span></button>
+    <button class="nav-item" data-view="reports"><span class="ico">📈</span>التقارير والأداء</button>
+    <button class="nav-item" data-view="settings"><span class="ico">⚙️</span>الإعدادات</button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button class="btn primary block" onclick="App.openForm('property')">＋ إضافة عقار</button>
+    <button class="btn ghost block" onclick="App.openForm('client')">＋ إضافة عميل</button>
+    <button class="btn ghost block" onclick="App.openPalette()">🔍 بحث شامل <kbd>Ctrl K</kbd></button>
+    <div class="row-between">
+      <div class="data-info">
+        <span class="pulse" id="connPulse"></span>
+        <strong id="connLabel">—</strong>
+      </div>
+      <button class="icon-btn" title="تبديل الوضع الفاتح/الداكن" onclick="App.toggleTheme()">🌙</button>
+    </div>
+    <small id="sourceFile" class="gen-time">—</small>
+  </div>
+</aside>
+
+<main class="main">
+
+  <div class="banner hidden" id="offlineBanner">
+    ⚠️ لا يمكن الوصول لقاعدة البيانات المحلية. أغلق الصفحة وشغّل <b>start-crm.cmd</b>.
+  </div>
+
+  <!-- ===================== TASKS ===================== -->
+  <section class="view active" id="view-tasks">
+    <header class="page-head">
+      <div><h2>⏰ مهام المتابعة</h2><p class="sub">كل ما يستحق انتباهك اليوم — مرتب حسب الأولوية</p></div>
+    </header>
+    <div id="tasksContent"></div>
+  </section>
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section class="view" id="view-overview">
+    <header class="page-head">
+      <div><h2>نظرة عامة</h2><p class="sub">ملخص حيّ لكل نشاط الوساطة</p></div>
+      <div class="head-actions">
+        <select id="rangeFilter" style="min-width:150px">
+          <option value="all">كل الفترات</option>
+          <option value="7">آخر 7 أيام</option>
+          <option value="30">آخر 30 يوم</option>
+          <option value="90">آخر 90 يوم</option>
+        </select>
+        <a class="btn ghost" href="/api/export.xlsx">⬇️ تصدير Excel</a>
+      </div>
+    </header>
+    <div class="kpis" id="kpiGrid"></div>
+    <div class="charts-grid">
+      <article class="card chart-card wide"><h3>📅 العقارات المضافة عبر الزمن</h3><canvas id="chartTimeline"></canvas></article>
+      <article class="card chart-card"><h3>🏠 توزيع أنواع العقارات</h3><canvas id="chartTypes"></canvas></article>
+      <article class="card chart-card"><h3>📌 حالة العقارات</h3><canvas id="chartStatus"></canvas></article>
+      <article class="card chart-card wide"><h3>📍 أكثر المواقع (أعلى 12)</h3><canvas id="chartLocations"></canvas></article>
+      <article class="card chart-card"><h3>👥 حالة العملاء</h3><canvas id="chartClientStatus"></canvas></article>
+      <article class="card chart-card"><h3>🎯 نوع العقار المطلوب</h3><canvas id="chartClientTypes"></canvas></article>
+      <article class="card chart-card wide"><h3>💰 توزيع الأسعار المؤكدة</h3><canvas id="chartPrices"></canvas></article>
+      <article class="card chart-card"><h3>📋 ملفات المتابعة حسب الموظف</h3><canvas id="chartEmployees"></canvas></article>
+      <article class="card chart-card"><h3>📐 توزيع المساحات</h3><canvas id="chartAreas"></canvas></article>
+    </div>
+  </section>
+
+  <!-- ===================== PROPERTIES ===================== -->
+  <section class="view" id="view-properties">
+    <header class="page-head">
+      <div><h2>🏠 العقارات</h2><p class="sub" id="propsSub">—</p></div>
+      <div class="filters">
+        <input type="search" id="propSearch" placeholder="🔍 بحث بالمعرف / العنوان / المالك / الهاتف...">
+        <select id="propTypeFilter"><option value="">كل الأنواع</option></select>
+        <select id="propStatusFilter"><option value="">كل الحالات</option></select>
+        <select id="propSort">
+          <option value="">ترتيب مخصص</option>
+          <option value="date-desc">الأحدث أولاً</option>
+          <option value="date-asc">الأقدم أولاً</option>
+          <option value="price-desc">السعر (تنازلي)</option>
+          <option value="price-asc">السعر (تصاعدي)</option>
+          <option value="area-desc">المساحة (تنازلي)</option>
+          <option value="area-asc">المساحة (تصاعدي)</option>
+        </select>
+        <button class="btn primary" onclick="App.openForm('property')">＋ عقار جديد</button>
+      </div>
+    </header>
+    <div class="bulk-bar hidden" id="bulkBar">
+      <span>محدد: <b id="bulkCount">0</b></span>
+      <select id="bulkStatus">
+        <option value="">تغيير الحالة إلى...</option>
+        <option>متوفر</option><option>محجوز</option><option>للإيجار</option><option>مباع</option>
+      </select>
+      <button class="btn warn sm" onclick="App.bulkApply('patch')">تطبيق</button>
+      <button class="btn danger sm" onclick="App.bulkApply('delete')">🗑️ حذف المحدد</button>
+      <button class="btn ghost sm" onclick="App.clearSelection()">إلغاء التحديد</button>
+    </div>
+    <div class="chip-row" id="propChips"></div>
+    <div class="card table-wrap">
+      <table class="data-table" id="propsTable">
+        <thead><tr>
+          <th><input type="checkbox" id="propCheckAll" title="تحديد الكل"></th>
+          <th class="sortable" data-sort="id">المعرف</th>
+          <th class="sortable" data-sort="type">النوع</th>
+          <th class="sortable" data-sort="status">الحالة</th>
+          <th class="sortable" data-sort="location">الموقع</th>
+          <th class="sortable num" data-sort="area">م²</th>
+          <th class="sortable num" data-sort="priceText">السعر</th>
+          <th>اسم المالك</th><th>البائع</th><th>الهاتف</th>
+          <th class="sortable" data-sort="dateAdded">أُضيف</th><th>📷</th><th>إجراءات</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty-state hidden" id="propsEmpty">لا توجد نتائج مطابقة 🔍</div>
+    </div>
+    <div class="pager" id="propsPager"></div>
+  </section>
+
+  <!-- ===================== CLIENTS ===================== -->
+  <section class="view" id="view-clients">
+    <header class="page-head">
+      <div><h2>👥 العملاء</h2><p class="sub" id="clientsSub">—</p></div>
+      <div class="filters">
+        <input type="search" id="clientSearch" placeholder="🔍 بحث بالاسم / الهاتف...">
+        <select id="clientStatusFilter"><option value="">كل الحالات</option></select>
+        <select id="clientTypeFilter"><option value="">كل الأنواع</option></select>
+        <button class="btn primary" onclick="App.openForm('client')">＋ عميل جديد</button>
+      </div>
+    </header>
+    <div class="cards-grid" id="clientCards"></div>
+    <div class="empty-state hidden" id="clientsEmpty">لا توجد نتائج مطابقة 🔍</div>
+  </section>
+
+  <!-- ===================== SEARCH ENGINE ===================== -->
+  <section class="view" id="view-engine">
+    <header class="page-head">
+      <div><h2>🔎 محرك البحث والمطابقة</h2><p class="sub">فلترة فورية + مطابقة ذكية بين الطلب والعرض</p></div>
+    </header>
+
+    <div class="engine-tabs">
+      <button class="etab active" data-etab="filter">فلترة العقارات</button>
+      <button class="etab" data-etab="c2p">عميل ← عقارات مقترحة</button>
+      <button class="etab" data-etab="p2c">عقار ← عملاء مهتمون</button>
+    </div>
+
+    <div class="etab-pane active" id="etab-filter">
+      <div class="card engine-panel">
+        <div class="filters">
+          <label>نوع العقار<select id="engType"><option value="">الكل</option></select></label>
+          <label>بحث شامل<input type="search" id="engKeyword" placeholder="موقع / اسم / كود..."></label>
+          <label>حالة العقار
+            <select id="engStatus"><option value="">الكل</option><option>متوفر</option><option>محجوز</option><option>للإيجار</option><option>مباع</option></select>
+          </label>
+          <label>أقصى سعر (دج)<input type="number" id="engMaxPrice" min="0" step="100000" placeholder="بدون حد"></label>
+          <label>أدنى مساحة م²<input type="number" id="engMinArea" min="0" placeholder="بدون حد"></label>
+          <label>صور فقط؟<select id="engHasPhoto"><option value="">الكل</option><option value="1">مع صور 📷</option></select></label>
+        </div>
+      </div>
+      <div class="chip-row" id="engineChips"></div>
+      <div class="card table-wrap">
+        <table class="data-table" id="engineTable">
+          <thead><tr><th>المعرف</th><th>النوع</th><th>الحالة</th><th>الموقع/العنوان</th><th>م²</th><th>السعر المطلوب</th><th>البائع</th><th>رقم المالك</th><th>📷</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-state hidden" id="engineEmpty">لا توجد عقارات مطابقة للفلتر</div>
+      </div>
+    </div>
+
+    <div class="etab-pane" id="etab-c2p">
+      <div class="card engine-panel">
+        <div class="filters">
+          <label>اختر العميل<select id="matchClientSelect"><option value="">— اختر —</option></select></label>
+          <button class="btn primary" onclick="App.runMatch('c2p')">⚡ اقترح عقارات</button>
+          <button class="btn ghost" onclick="App.whatsappMatches()" id="waBtn" disabled>📲 واتساب للعميل</button>
+        </div>
+        <div class="match-preview" id="matchClientPreview">اختر عميلاً ثم اضغط «اقترح عقارات»</div>
+      </div>
+      <div id="matchResultsC2P"></div>
+    </div>
+
+    <div class="etab-pane" id="etab-p2c">
+      <div class="card engine-panel">
+        <div class="filters">
+          <label>اختر العقار<select id="matchPropSelect"><option value="">— اختر —</option></select></label>
+          <button class="btn primary" onclick="App.runMatch('p2c')">⚡ ابحث عن عملاء مهتمين</button>
+        </div>
+        <div class="match-preview" id="matchPropPreview">اختر عقاراً لعرض العملاء المطابقين لطلباتهم</div>
+      </div>
+      <div id="matchResultsP2C"></div>
+    </div>
+  </section>
+
+  <!-- ===================== CALLS & VISITS ===================== -->
+  <section class="view" id="view-calls">
+    <header class="page-head">
+      <div><h2>📞 الاتصالات والزيارات</h2><p class="sub" id="callsSub">—</p></div>
+      <div class="filters">
+        <input type="search" id="callSearch" placeholder="🔍 بحث بالعميل...">
+        <select id="callEmployeeFilter"><option value="">كل الموظفين</option></select>
+        <button class="btn primary" onclick="App.openCallLog()">＋ تسجيل تفاعل</button>
+      </div>
+    </header>
+    <div class="kpis small" id="callKpis"></div>
+    <div class="card table-wrap">
+      <table class="data-table" id="callsTable">
+        <thead><tr><th>التاريخ</th><th>العميل</th><th>العقار</th><th>النوع</th><th>النتيجة / الملاحظات</th><th>الموظف</th><th>المتابعة القادمة</th><th>إجراءات</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty-state hidden" id="callsEmpty">
+        <div style="font-size:40px;margin-bottom:12px">📭</div>
+        <h3 style="margin-bottom:6px">لا توجد تفاعلات مسجلة بعد</h3>
+        <p style="font-size:13px">اضغط «تسجيل تفاعل» لتوثيق أول مكالمة أو زيارة</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FOLLOW-UP ===================== -->
+  <section class="view" id="view-followup">
+    <header class="page-head">
+      <div><h2>📋 المتابعة اليومية</h2><p class="sub">اسحب البطاقة بين الأعمدة لتحديث حالة الصفقة · الأحمر = متأخر +7 أيام</p></div>
+      <div class="filters">
+        <select id="fuEmployeeFilter"><option value="">كل الموظفين</option></select>
+        <button class="btn primary" onclick="App.openForm('followup')">＋ ملف متابعة</button>
+      </div>
+    </header>
+    <div class="board" id="fuBoard"></div>
+  </section>
+
+  <!-- ===================== REPORTS ===================== -->
+  <section class="view" id="view-reports">
+    <header class="page-head">
+      <div><h2>📈 التقارير والأداء</h2><p class="sub">قمع البيع، أداء الموظفين، وتحليل العرض مقابل الطلب</p></div>
+      <div class="head-actions"><a class="btn ghost" href="/api/export.xlsx">⬇️ تصدير Excel</a></div>
+    </header>
+
+    <div class="kpis" id="reportKpis"></div>
+
+    <div class="charts-grid">
+      <article class="card chart-card"><h3>🔻 قمع المسار البيعي (العملاء)</h3><canvas id="chartFunnel"></canvas></article>
+      <article class="card chart-card"><h3>🏆 صفقات الموظفين حسب الحالة</h3><canvas id="chartEmpDeals"></canvas></article>
+      <article class="card chart-card wide"><h3>⚖️ العرض مقابل الطلب حسب المنطقة</h3><canvas id="chartSupplyDemand"></canvas></article>
+    </div>
+
+    <div class="charts-grid" style="margin-top:16px">
+      <article class="card table-wrap">
+        <table class="data-table"><thead><tr><th colspan="4" style="font-size:14px;color:#cdd6f0">🏆 لوحة أداء الموظفين</th></tr>
+          <tr><th>الموظف</th><th>ملفات نشطة</th><th>تم بيعها</th><th>تفاعلات مسجلة</th></tr></thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </article>
+      <article class="card table-wrap">
+        <table class="data-table"><thead><tr><th colspan="3" style="font-size:14px;color:#cdd6f0">⚠️ مناطق «طلب بلا عرض»</th></tr>
+          <tr><th>المنطقة المطلوبة</th><th>طلباء</th><th>معروض متاح</th></tr></thead>
+          <tbody id="gapBody"></tbody>
+        </table>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================== SETTINGS ===================== -->
+  <section class="view" id="view-settings">
+    <header class="page-head">
+      <div><h2>⚙️ الإعدادات والبيانات</h2><p class="sub">المزامنة، النسخ الاحتياطي، وسجل النشاط</p></div>
+    </header>
+
+    <div class="settings-grid">
+      <article class="card set-card">
+        <h3>📤 التصدير والمشاركة</h3>
+        <p>ملف إكسل بنفس أوراق المصدر، أو نسخة JSON كاملة للاحتياط.</p>
+        <a class="btn primary" href="/api/export.xlsx">⬇️ تصدير Excel</a>
+        <a class="btn ghost" href="/api/backup.json">💾 تحميل نسخة JSON</a>
+      </article>
+
+      <article class="card set-card">
+        <h3>📥 الاستيراد</h3>
+        <p>استعادة نسخة JSON، أو إعادة التحميل من الإكسل المصدر.</p>
+        <label class="btn warn" style="cursor:pointer">📂 استعادة نسخة JSON
+          <input type="file" id="restoreFile" accept=".json" style="display:none">
+        </label>
+        <button class="btn ghost" onclick="App.reseed()">🔄 استيراد من الإكسل (استبدال)</button>
+        <button class="btn ghost" onclick="App.mergeExcel()">➕ دمج من الإكسل (إضافة الجديد فقط)</button>
+      </article>
+
+      <article class="card set-card">
+        <h3>💾 قاعدة البيانات</h3>
+        <p style="font-size:12.5px;color:var(--muted)">الـ JSON هو المصدر الوحيد للحقيقة — Excel مجرد مُخرج يُبنى تلقائياً.</p>
+        <div class="m-field full" style="width:100%"><label>آخر تحديث للـ DB</label><div id="dbUpdated">—</div></div>
+        <div class="m-field full" style="width:100%;margin-top:8px"><label>عدد السجلات</label><div id="dbCounts">—</div></div>
+      </article>
+
+      <article class="card set-card">
+        <h3>🔄 المزامنة التلقائية مع Excel</h3>
+        <p style="font-size:12.5px;color:var(--muted)">كل تعديل في اللوحة يُحدّث <code>TerraFlow_live.xlsx</code> تلقائياً (700ms debounce).</p>
+        <label class="f-check"><input type="checkbox" id="syncExcelToggle"> تفعيل المزامنة (CRM_Export/TerraFlow_live.xlsx)</label>
+        <label class="f-check"><input type="checkbox" id="mirrorSourceToggle"> انسخ أيضاً إلى الإكسل الأصلي على سطح المكتب (+ نسخة احتياطية)</label>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px">آخر مزامنة: <span id="lastSync">—</span></div>
+        <div style="font-size:11.5px;color:var(--muted)">المسار الحي: <span class="mono" id="livePath">—</span></div>
+        <button class="btn ghost sm" style="margin-top:8px" onclick="App.forceSync()">🔄 مزامنة الآن</button>
+      </article>
+
+      <article class="card set-card">
+        <h3>👥 الموظفون</h3>
+        <div id="employeesList" class="chip-row"></div>
+        <button class="btn ghost" onclick="App.addEmployee()">＋ إضافة موظف</button>
+      </article>
+    </div>
+
+    <article class="card set-card" style="margin-top:16px">
+      <h3>🕘 سجل النشاط (آخر 50 عملية)</h3>
+      <div class="audit-list" id="auditList"></div>
+    </article>
+  </section>
+
+</main>
+
+<!-- generic modal -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<!-- Ctrl+K palette -->
+<div class="palette-overlay hidden" id="paletteOverlay">
+  <div class="palette">
+    <input type="search" id="paletteInput" placeholder="ابحث في العقارات والعملاء والتسجيلات... (Esc للخروج)">
+    <div class="palette-results" id="paletteResults"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
