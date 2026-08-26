@@ -25,6 +25,7 @@
 | — | `c50dded` | 2026-08-10 | Two-track separation docs: Core/Web (this repo) vs Desktop Runtime (`TerraFlow-Desktop`) |
 | v0.6.1 | `ec5d67c`…`1e848ef` | 2026-08-24→25 | Matching Engine track: contracts, TS serving core, real-estate domain, Python ML loop, standalone UI console; Match Lab rebuilt end-user product; single-page workflow; TerraFlow design language (light/dark, sidebar). CRM v2.2/v2.3: DB-is-truth auto-sync to live Excel, inline editing everywhere, Excel drag-drop import; dark glassmorphic redesign + PROJECT.md docs |
 | v0.6.2 | `976f9f5` | 2026-08-26 | Core relocated into `New folder (2)/` as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked |
+| v0.7.0 | (this commit) | 2026-08-26 | **Part 4 starts — embeddable engine core**: `engine/contract.js` (`validateRunInput`, `ContractError`, `ENGINE_CONTRACT_VERSION=1`, `STAGE_NAMES`) wired into `runPipeline`; frozen `ENGINE_EVENTS` catalog; event schema documented in `docs/ENGINE_API.md`; hermetic embeddability tests; 41/41 tests pass |
 
 ## How to roll back
 
@@ -33,4 +34,4 @@ git fetch origin
 git checkout v0.5.9      # e.g. roll back to the plugin contracts build
 ```
 
-The next completed plan task will be tagged **v0.7.0** (Part 4 — hardening & embedding).
+The next completed plan task will be tagged **v0.7.1** (Part 4 continues: versioned REST API + docs).

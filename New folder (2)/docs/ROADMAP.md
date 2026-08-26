@@ -177,11 +177,16 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
   UI (`TerraFlow Matching system`) and the CRM dashboard track
   (`TerraFlow Dashboard`, v2.2/v2.3) evolving as sibling products around this core.
 
-## v0.7 → v1.0 — Hardening & embedding ⏳
+## v0.7 → v1.0 — Hardening & embedding 🔄
 
-- **Engine as an embeddable module**: stable, input-parameter-driven
-  `runPipeline({ job })` contract; documented event schema; workflow logic never
-  depends on the UI.
+- **Engine as an embeddable module** ✅: stable, input-parameter-driven
+  `runPipeline({ job })` contract with boundary validation
+  (`contract.js` — `validateRunInput`, `ContractError`, pinned
+  `ENGINE_CONTRACT_VERSION`); documented event schema (`ENGINE_EVENTS`,
+  `STAGE_NAMES` in [docs/ENGINE_API.md](ENGINE_API.md)); hermetic
+  embeddability tests (`engine/test/embed.test.js`) prove a plain-object call
+  drives a real pipeline with no API/CLI/UI; workflow logic never depends on
+  the UI (D22).
 - **Versioned REST API + API docs**; the UI is a thin adapter so TerraFlow
   ecosystem products (CRM, Cloud) can reuse the engine or the API.
 - **Workspaces**: Projects / Workflows / Templates / Jobs / Settings stored

@@ -1,6 +1,7 @@
 import path from 'path';
 import { loadConfig, JOBS_DIR, JSON_FILE, AI_FILE, REPORT_FILE } from './config.js';
 import { createEmitter } from './events.js';
+import { validateRunInput } from './contract.js';
 import { createAbortError } from '@terraflow/shared';
 import { extractStage, aiStage, dbStage, fillStage, fillOriginalStage, csvReadStage, cleanStage } from './stages.js';
 import { jobWorkDir } from './draft.js';
@@ -68,13 +69,18 @@ export function resolveInput(config, ctx) {
 }
 
 // Run any ordered subset of stages, emitting structured events.
+// Embeddable contract (v0.7): the single object argument is validated at the
+// boundary by validateRunInput — bad embeddings fail loudly with a
+// ContractError before any stage runs.
 // Input-driven: pass a `job` (persisted Job record) to scope every write to the
 // job's own directory and pull the input from the job's `input` field.
 // Pass an optional AbortSignal to cancel the run (stages check it between and
 // within loops; aborted runs reject with an AbortError).
 // Emits: stage:start, stage:progress, log, stage:end, stage:error,
 //        pipeline:complete, pipeline:error
-export async function runPipeline({ job = null, stages = null, env = process.env, emitter = createEmitter(), signal = null } = {}) {
+export async function runPipeline(input = {}) {
+  const { job = null, stages = null, env = process.env, emitter, signal = null } =
+    validateRunInput({ ...input, emitter: input.emitter ?? createEmitter() });
   const config = loadConfig(env);
   // Per-job overrides: destination (template/output paths) and AI config
   // (model/temperature/maxTokens) win over the global runtime config.

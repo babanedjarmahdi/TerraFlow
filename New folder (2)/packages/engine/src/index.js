@@ -1,5 +1,6 @@
 export { runPipeline, engineStages, defaultStagesFor, resolveInput } from './orchestrator.js';
-export { createEmitter, emitLog, emitProgress } from './events.js';
+export { ENGINE_CONTRACT_VERSION, STAGE_NAMES, ContractError, validateRunInput } from './contract.js';
+export { createEmitter, emitLog, emitProgress, ENGINE_EVENTS } from './events.js';
 export { loadConfig, loadAiConfig, loadAiSettings, saveAiSettings, AI_DEFAULTS, ROOT, JSON_FILE, AI_FILE, REPORT_FILE, JOBS_DIR, DRAFTS_DIR, UPLOADS_DIR, MAPPINGS_DIR, SETTINGS_DIR, AI_SETTINGS_FILE, TEMPLATES_DIR, EXCEL_OUT_DIR, BACKUP_DIR, AI_USAGE_FILE, loadAiUsage, addAiUsage, resetAiUsage, usageStatus, makeUsageAdapter } from './config.js';
 export { listTemplates, getTemplate, registerTemplate, updateTemplate, deleteTemplate, templateVersionPath, activeTemplatePath } from './templates.js';
 export { extractAll, extractFromFiles, extractFile } from './extractor.js';

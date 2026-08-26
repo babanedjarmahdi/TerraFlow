@@ -170,6 +170,7 @@ output/              # generated JSON + Excel (git-ignored)
 | [docs/STANDARD_JSON.md](docs/STANDARD_JSON.md) | Versioned Standard JSON contract |
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | DB schema, ID scheme, price rules, AI fields, Excel columns, Job model |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Setup, running, watcher, API/web, troubleshooting |
+| [docs/ENGINE_API.md](docs/ENGINE_API.md) | **Embeddable engine contract** — `runPipeline` parameters, stage registry, event schema |
 | [docs/STATUS.md](docs/STATUS.md) | **Live task tracker** — what's done / not done, step-by-step |
 
 ## Notes

@@ -217,9 +217,14 @@ The engine becomes a real workflow engine: Job model, safe execution
   (CRM v2.2/v2.3 — DB-is-truth auto-sync to the live Excel workbook, inline
   editing, Excel drag-drop import).
 
-### Part 4 — Hardening & embedding (ROADMAP v0.7 → 1.0) ⏳
-- [ ] Engine as embeddable module: stable `runPipeline({ job })` contract,
-  documented event schema, workflow logic UI-independent.
+### Part 4 — Hardening & embedding (ROADMAP v0.7 → 1.0) 🔄
+- [x] Engine as embeddable module: stable, input-parameter-driven
+  `runPipeline({ job })` contract with boundary validation
+  (`contract.js`: `validateRunInput`/`ContractError`/`ENGINE_CONTRACT_VERSION`),
+  documented event schema (`ENGINE_EVENTS`, `STAGE_NAMES`) in
+  [docs/ENGINE_API.md](ENGINE_API.md), and a hermetic embeddability test suite
+  (`test/embed.test.js`) proving a plain-object call drives a real pipeline
+  end-to-end with no API/CLI/UI.
 - [ ] Versioned REST API + API docs; UI is a thin adapter.
 - [ ] **Workspaces**: Projects / Workflows / Templates / Jobs / Settings per
   workspace; `workspaceId` reserved in schema now; backup/restore; switching.
@@ -236,6 +241,7 @@ The engine becomes a real workflow engine: Job model, safe execution
 
 | Date | What | Files | Commit |
 |---|---|---|---|
+| 2026-08-26 | **Part 4 item 1 — embeddable engine core (v0.7)**: `packages/engine/src/contract.js` — stable input-parameter-driven boundary for `runPipeline({ job, stages, env, emitter, signal })` with `validateRunInput` (fails loudly with `ContractError` before any stage/event) + pinned `ENGINE_CONTRACT_VERSION`, canonical `STAGE_NAMES`, and a frozen `ENGINE_EVENTS` catalog in `events.js`; documented event schema in `docs/ENGINE_API.md`; hermetic embeddability tests `test/embed.test.js` (plain-object call → csv-read+clean run → ordered events asserted; violations reject pre-stage). 41/41 tests. | `engine/contract.js`, `events.js`, `orchestrator.js`, `index.js`, `test/embed.test.js`, `docs/ENGINE_API.md` | this commit |
 | 2026-08-26 | **Repo relocation**: TerraFlow Engine core moved into `New folder (2)/` — committed as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked. Sibling products (`TerraFlow Matching system`, `TerraFlow Dashboard`, `TerraFlow AMS`, `TerraFlow-Desktop`) live next to the core folder. All run commands now execute from `New folder (2)/`. | repo layout, `.gitignore` | `976f9f5` |
 | 2026-08-25 | **CRM v2.2 → v2.3 + redesign** (`TerraFlow Dashboard`): DB-is-truth auto-sync to the live Excel workbook, every info inline-editable (v2.3), Excel drag-drop import; CRM-inspired dark glassmorphic redesign with comprehensive PROJECT.md docs. | `TerraFlow Dashboard/*`, docs | `d5c8b8e` → `1e848ef` |
 | 2026-08-24 | **Matching Engine track** (`TerraFlow Matching system`): contracts, TypeScript serving core, real-estate domain, Python ML loop, standalone UI console (`ec5d67c`); Match Lab rebuilt as an end-user product — pick / what-for / results / why over real engine output + read-only store API (`a557eff`); single-page pick/look-for/matches workflow (`e289ae8`); TerraFlow design language — gradient header, light/dark themes, sidebar workflow, descriptor-driven multi-domain UI (`ac09ef9`). | `TerraFlow Matching system/*` | `ec5d67c` → `ac09ef9` |
@@ -284,10 +290,11 @@ The engine becomes a real workflow engine: Job model, safe execution
   output `inspect/draft/preview/apply`, AI `extract` — with manifests + validation, a small
   registry (`listPlugins`/`resolvePlugin`/`createBuiltinPlugins`) and `GET /api/plugins`.
   Committed and tagged.
-- **Next:** Parts 1–3 are complete (v0.4 → v0.6, commits through `1e848ef`). Next up:
-  **Part 4 — hardening & embedding** (v0.7 → 1.0): embeddable `runPipeline({ job })`
-  contract, versioned REST API + docs, workspaces, plugin registry/discovery,
-  local-first account scaffold, migrations tooling, full-stack Docker Compose.
+- **Next:** Parts 1–3 are complete (v0.4 → v0.6, commits through `1e848ef`).
+  **Part 4 is started**: the embeddable engine core (contract + event schema +
+  docs + tests) shipped today. Next up: versioned REST API (`/api/v1/`) + docs,
+  then workspaces, plugin registry/discovery, local-first account scaffold,
+  migrations tooling, full-stack Docker Compose.
 
 ## 4. Not started / next up (backlog order)
 
