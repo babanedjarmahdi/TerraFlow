@@ -194,11 +194,28 @@ The engine becomes a real workflow engine: Job model, safe execution
   plugin-shaped implementations (input `read`, output
   `inspect/draft/preview/apply`, AI `extract`).
 
-### Part 3 — A second workflow / adapter (ROADMAP v0.6) ⏳
-- [ ] Ship a second, non-Excel destination workflow (CSV → Cleaning → Database or
-  PDF → OCR → Database) as a **plugin pair** (input + output), proving the plugin
-  mechanism end-to-end.
-- [ ] Ecosystem apps (Importer, CRM, public site) reusing `@terraflow/engine`.
+### Part 3 — A second workflow / adapter (ROADMAP v0.6) ✅
+- [x] Second, non-Excel destination workflow shipped as a real **plugin pair**
+  (commit `0a3402c`, 2026-08-10): **CSV → Cleaning → Database**.
+  - [x] Input plugin `input-csv` (`read`) — `plugins/csv-input.js` +
+    `csv.js` parser; output plugin `output-database`
+    (`inspect/draft/preview/apply`) — `plugins/db-output.js` +
+    `packages/database/src/records.js`, generic `records` table keyed by
+    `(workflow_type, source_file, source_row)`.
+  - [x] Cleaning transform (`cleaning.js`: Arabic digits, numeric coercion,
+    no-data drops); stages `csv-read` + `clean`;
+    `defaultStagesFor('csv-db')`.
+  - [x] DB workflow dispatch in draft/apply (insert/update/delete plan on
+    `records`, idempotent upserts).
+  - [x] 18 engine tests incl. live-Postgres idempotency (`test/csv.test.js`,
+    `test/plugins.test.js`).
+- [x] Two-track separation documented (Core/Web vs Desktop Runtime,
+  commit `c50dded`) — `docs/desktop/`, `docs/product/`, `docs/architecture/`.
+- [x] Ecosystem tracks started as sibling products around this core:
+  **TerraFlow Matching system** (contracts, TS serving core, real-estate
+  domain, Python ML loop, Match Lab UI console) and **TerraFlow Dashboard**
+  (CRM v2.2/v2.3 — DB-is-truth auto-sync to the live Excel workbook, inline
+  editing, Excel drag-drop import).
 
 ### Part 4 — Hardening & embedding (ROADMAP v0.7 → 1.0) ⏳
 - [ ] Engine as embeddable module: stable `runPipeline({ job })` contract,
@@ -219,6 +236,10 @@ The engine becomes a real workflow engine: Job model, safe execution
 
 | Date | What | Files | Commit |
 |---|---|---|---|
+| 2026-08-26 | **Repo relocation**: TerraFlow Engine core moved into `New folder (2)/` — committed as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked. Sibling products (`TerraFlow Matching system`, `TerraFlow Dashboard`, `TerraFlow AMS`, `TerraFlow-Desktop`) live next to the core folder. All run commands now execute from `New folder (2)/`. | repo layout, `.gitignore` | `976f9f5` |
+| 2026-08-25 | **CRM v2.2 → v2.3 + redesign** (`TerraFlow Dashboard`): DB-is-truth auto-sync to the live Excel workbook, every info inline-editable (v2.3), Excel drag-drop import; CRM-inspired dark glassmorphic redesign with comprehensive PROJECT.md docs. | `TerraFlow Dashboard/*`, docs | `d5c8b8e` → `1e848ef` |
+| 2026-08-24 | **Matching Engine track** (`TerraFlow Matching system`): contracts, TypeScript serving core, real-estate domain, Python ML loop, standalone UI console (`ec5d67c`); Match Lab rebuilt as an end-user product — pick / what-for / results / why over real engine output + read-only store API (`a557eff`); single-page pick/look-for/matches workflow (`e289ae8`); TerraFlow design language — gradient header, light/dark themes, sidebar workflow, descriptor-driven multi-domain UI (`ac09ef9`). | `TerraFlow Matching system/*` | `ec5d67c` → `ac09ef9` |
+| 2026-08-10 | **Part 3 (v0.6) complete**: CSV → Cleaning → Database as a real plugin pair (`input-csv` read + `output-database` inspect/draft/preview/apply) against a generic `records` table keyed by `(workflow_type, source_file, source_row)`; cleaning transform (Arabic digits, numeric coercion, no-data drops); `csv-read`+`clean` stages with `defaultStagesFor('csv-db')`; db workflow dispatch in draft/apply; 18 engine tests incl. live-Postgres idempotency. Plus two-track separation docs (Core/Web vs Desktop Runtime). | `engine/plugins/*`, `engine/csv.js`, `engine/cleaning.js`, `stages.js`, `draft.js`, `database/src/records.js`, `docs/desktop/`, `docs/product/`, `docs/architecture/` | `0a3402c`, `c50dded` |
 | 2026-08-08 | **Privacy/responsiveness UI pass**: removed "groq"/"Groq" wording from all visible UI (TopBar AI chip now "AI engine", AIConfig provider label "cloud", "Free-tier models only", "OpenAI-compatible endpoint", About "pluggable provider", plugin audit name "AI extract"); removed internal host reveals (StatusBar `localhost:3000` deleted, Settings "Private workspace" / "Local store" / "SSE events enabled"); made the layout responsive (icon-only sidebar ≤1000px, compact topbar/hero/page ≤700px, `.nav-item` labels wrapped in `<span>` so icon-only collapsing works); Basic/Professional mode now actually gates nav + PRO pages (`ProGate`, nav filtering, Settings Segmented wired to `mode`/`setMode`, `.pro-lock`). Web rebuilt and copied to `apps/api/public`. | `components/Layout.jsx`, `pages/AIConfig.jsx`, `pages/About.jsx`, `pages/Settings.jsx`, `App.jsx`, `apps/api/src/server.js`, `engine/plugins.js`, `styles.css`, docs | — |
 | 2026-08-08 | **Restore watcher #4 + full end-to-end verification**: watcher #4 "Watch GOOGLE EARTH" restored in the store (`output/jobs/watchers.json`, id 4, full history, `runOnStartup:true`, `autoApply:false`, steps `extract/ai/db/fill:original`, template `t2`, target `CRM_GPT_Immobilier_Employees_V8_10_2_2.xlsx`, mode `original`) — root cause of it "not doing its job" was **Postgres down** (`db:"down"` → every sync's `db` stage failed) + `runOnStartup` off. Docker Desktop started, `terraflow_pg` healthy, `/api/health` → `db:"up"`. Server restarted (PID 16632) → watcher auto-started (`runtime.watching:true`); manual sync **job #41 completed** (149 processed, AI 152 OK from cache, DB 152 rows, Excel **Added 82 / updated 70 / removed 0**, last row 255, backup first) + a real folder change triggered **job #42 completed** (pending-change loop). Vercel split-deploy routing fixed: `vercel.json` lives at repo root but project `rootDirectory` is `apps/web` so the edge never read it (`routes` blank on the server config → native 404s on deep links) — added `apps/web/vercel.json` with SPA `rewrites` `/(.*)` → `/index.html`; redeployed prod, now `/`, `/jobs`, `/watchers`, `/ai`, `/settings`, `/properties` all return 200 SPA. Deployed SPA confirmed to contain the fixed UI (`AI engine`, `Private workspace`, `pro-lock`, no `localhost:3000`) and to use the tunnel base `https://mins-playback-motels-bolt.trycloudflare.com`. Full chain verified: Vercel SPA → cloudflare tunnel → local API :3000 → Postgres → workbook. | `output/jobs/watchers.json`, `apps/web/vercel.json`, docs | — |
 | 2026-08-08 | **Telegram quiet + job detail popup**: (a) removed the automatic job-done Telegram notifications — JobService `finish()` no longer calls `notifyTelegram`, so TerraFlow no longer messages the user for every completed/canceled/failed job (the bridge still runs to receive messages into the inbox; `telegram-ask.mjs` still sends on demand); (b) every job row on the Run history page is now clickable (plus a Details button) and opens a centered **JobDetails popup** with a blurred backdrop (`job-overlay`, blur 10px) showing the full job record: status badge, overview (workflow/type/start/finish/duration/steps), counters (files/created/updated/skipped/in-DB/errors/warnings/AI-uncertain), source & destination paths + mode, per-stage result (OK/failed), the error message when failed, the full job log, and actions (Download / Re-run / Cancel / Close). New `components/JobDetails.jsx` + `.jd-*` CSS. Verified: bundle served locally (`index-DHnXbF3v.js`) and deployed to Vercel prod (`index-DSXMwBo4.js`), `/jobs` 200. | `apps/api/src/server.js`, `pages/Jobs.jsx`, `components/JobDetails.jsx`, `styles.css`, docs | — |
@@ -263,18 +284,30 @@ The engine becomes a real workflow engine: Job model, safe execution
   output `inspect/draft/preview/apply`, AI `extract` — with manifests + validation, a small
   registry (`listPlugins`/`resolvePlugin`/`createBuiltinPlugins`) and `GET /api/plugins`.
   Committed and tagged.
-- **Next:** Part 2 is complete (v0.5). Next up: Part 3 — a second workflow / plugin pair (CSV/PDF → DB) proving the plugin contracts end-to-end.
+- **Next:** Parts 1–3 are complete (v0.4 → v0.6, commits through `1e848ef`). Next up:
+  **Part 4 — hardening & embedding** (v0.7 → 1.0): embeddable `runPipeline({ job })`
+  contract, versioned REST API + docs, workspaces, plugin registry/discovery,
+  local-first account scaffold, migrations tooling, full-stack Docker Compose.
 
 ## 4. Not started / next up (backlog order)
 
-1. Part 2 — Professional mode (v0.5): AI config, Excel template manager,
-   workflow builder, watch jobs as managed items, persisted history, log viewer,
-   plugin contracts solidified.
-2. Part 3 — second workflow / plugin pair (v0.6).
-3. Part 4 — hardening & embedding (v0.7→1.0).
+1. ~~Part 2 — Professional mode (v0.5)~~ ✅ complete (v0.5.14).
+2. ~~Part 3 — second workflow / plugin pair (v0.6)~~ ✅ complete (`0a3402c`,
+   CSV → Cleaning → Database).
+3. **Part 4 — hardening & embedding (v0.7→1.0)** — engine as an embeddable
+   module; versioned REST API + docs; workspaces; plugin system
+   (registry + manifest + discovery); local-first account scaffold;
+   migrations/backups/Docker Compose for the whole stack.
+4. Ongoing sibling tracks (outside this core folder): TerraFlow Matching
+   system ML loop, TerraFlow Dashboard CRM, Desktop Runtime
+   (`TerraFlow-Desktop`).
 
 ## 5. Runtime & environment notes
 
+- **Project root (2026-08-26):** this repo's working directory is now
+  `C:\Users\USER\Desktop\CRM_PRO\New folder (2)` — run every `npm.cmd` /
+  `docker compose` command from there. Git repo root stays `CRM_PRO`
+  (sibling product folders live beside this one).
 - **Single-port model:** `npm.cmd run build:web` (build web + copy to
   `apps/api/public`) then `npm.cmd run api` → everything on
   `http://localhost:3000`. Vite dev (5173) is optional, API must be running.

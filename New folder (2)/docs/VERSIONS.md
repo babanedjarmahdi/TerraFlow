@@ -21,6 +21,10 @@
 | v0.5.12 | (this commit) | 2026-08-08 | Telegram feature fully removed (bridge start + import dropped from server.js, `scripts/telegram-bridge.mjs` + `scripts/telegram-ask.mjs` deleted, bot inert); modal portal fix — `.page` fadeUp animation retained a `transform` making it a containing block for `position:fixed`, trapping the popup; all modals now render via `createPortal(…, document.body)` |
 | v0.5.13 | (this commit) | 2026-08-09 | **Part 2 (v0.5) complete — last two items**: (a) estimated cost & time per run — AIConfig "Estimated cost & time per run" card (records, tokens/record, prompt overhead, $ per 1M tokens with free-tier default) deriving requests, total tokens, est. time (pacing delay + measured latency) and est. cost; (b) sheet preview from the stored workbook — `previewSheet` (`excel/inspect.js`, defensive `safeCellText` for shared-formula/rich-text cells), `GET /api/templates/:id/preview`, and a portal `SheetPreview` popup with column letters / row numbers / highlighted header row in the template manager. Rebuilt + redeployed, full chain verified (Vercel SPA → tunnel → local API) |
 | v0.5.14 | (this commit) | 2026-08-09 | **Free-tier usage credit guard (daily Groq token budget)**: `AIProvider` `usage` hook — `GroqProvider` reads the real `usage` from every response, persists a daily counter (`output/settings/ai-usage.json`, atomic writes, 30-day history, auto daily reset) and rejects with new `UsageLimitError` before any request once the budget (default 60,000) is spent; `aiStage` stops early (`limited:true`). Settings `usageEnabled`/`usageLimitTokens`, `GET /api/settings/ai/usage` + `POST /api/settings/ai/usage/reset`; AIConfig "Free usage credit" card (toggle, budget, progress bar, 7-day history, Reset today). Rebuilt + redeployed; verified live (real sync counted, exhausted budget throws pre-network) |
+| v0.6.0 | `0a3402c` | 2026-08-10 | **Part 3 complete**: CSV → Cleaning → Database as a real plugin pair (`input-csv` + `output-database`) against a generic `records` table keyed by `(workflow_type, source_file, source_row)`; cleaning transform; `csv-read`+`clean` stages; db workflow dispatch in draft/apply; 18 engine tests incl. live-Postgres idempotency |
+| — | `c50dded` | 2026-08-10 | Two-track separation docs: Core/Web (this repo) vs Desktop Runtime (`TerraFlow-Desktop`) |
+| v0.6.1 | `ec5d67c`…`1e848ef` | 2026-08-24→25 | Matching Engine track: contracts, TS serving core, real-estate domain, Python ML loop, standalone UI console; Match Lab rebuilt end-user product; single-page workflow; TerraFlow design language (light/dark, sidebar). CRM v2.2/v2.3: DB-is-truth auto-sync to live Excel, inline editing everywhere, Excel drag-drop import; dark glassmorphic redesign + PROJECT.md docs |
+| v0.6.2 | `976f9f5` | 2026-08-26 | Core relocated into `New folder (2)/` as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked |
 
 ## How to roll back
 
@@ -29,4 +33,4 @@ git fetch origin
 git checkout v0.5.9      # e.g. roll back to the plugin contracts build
 ```
 
-The next completed plan task will be tagged **v0.6.0** (Part 3 — a second workflow / plugin pair).
+The next completed plan task will be tagged **v0.7.0** (Part 4 — hardening & embedding).

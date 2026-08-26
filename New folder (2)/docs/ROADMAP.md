@@ -159,15 +159,23 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
   registry `listPlugins`/`resolvePlugin`/`createBuiltinPlugins`, `GET /api/plugins`
   audit list) so v0.6's plugin pair has a stable contract to ship against.
 
-## v0.6 — A second workflow / adapter ⏳
+## v0.6 — A second workflow / adapter ✅
 
-- Ship a second, non-Excel destination workflow to prove Excel is one adapter,
-  not the product (e.g. CSV → Cleaning → Database, or PDF → OCR → Database).
-  It ships as a **plugin pair** (input plugin + output plugin), proving the
-  plugin mechanism end-to-end. Reuses the same Job model, draft/preview/apply
-  flow and engine.
-- Ecosystem apps (Importer, CRM, public site) that all reuse `@terraflow/engine`
-  and the `@terraflow/*` packages.
+- **Second workflow shipped as a real plugin pair** ✅ (`0a3402c`):
+  **CSV → Cleaning → Database** — input plugin `input-csv` (`read`) +
+  output plugin `output-database` (`inspect/draft/preview/apply`) against a
+  generic `records` table keyed by `(workflow_type, source_file, source_row)`;
+  cleaning transform (Arabic digits, numeric coercion, no-data drops);
+  `csv-read` + `clean` stages with `defaultStagesFor('csv-db')`; DB workflow
+  dispatch in draft/apply; 18 engine tests incl. live-Postgres idempotency.
+  Reuses the same Job model, draft/preview/apply flow and engine — proving
+  Excel is one adapter, not the product.
+- **Two-track separation** ✅ (`c50dded`): Core/Web (this repo) vs Desktop
+  Runtime (`TerraFlow-Desktop`) documented in `docs/desktop/`,
+  `docs/product/`, `docs/architecture/`.
+- **Ecosystem tracks started** ✅ (2026-08-24/25): Matching Engine + Match Lab
+  UI (`TerraFlow Matching system`) and the CRM dashboard track
+  (`TerraFlow Dashboard`, v2.2/v2.3) evolving as sibling products around this core.
 
 ## v0.7 → v1.0 — Hardening & embedding ⏳
 
