@@ -197,9 +197,11 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
 - **Workspaces**: Projects / Workflows / Templates / Jobs / Settings stored
   locally per workspace; **backup/restore**; workspace switching (single default
   workspace before this).
-- **Plugin system**: registry + manifest + discovery for input / output / AI /
-  workflow plugins; local plugin directory; Professional UI lists installed
-  plugins.
+- **Plugin system** ✅: registry + manifest + discovery for input / output / AI /
+  workflow plugins; local plugin directory (`output/plugins/`); install /
+  uninstall / enable / disable lifecycle; external plugin loader with
+  `manifest.json` validation; Professional UI Plugins page with detail drawer;
+  `scanPluginDir` discovers available plugins in the directory.
 - **Local-first account scaffold**: "Continue as Local User"; offline-ready data
   model; no real auth/cloud yet.
 - Migrations tooling (`node-pg-migrate`), backups, Docker Compose for the whole

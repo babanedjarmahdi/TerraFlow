@@ -162,6 +162,17 @@ export const restoreWorkspace = (body) => api('/api/workspaces/restore', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
+// ---- Plugins ---------------------------------------------------------------
+export const getPlugins = () => api('/api/plugins');
+export const getPluginDetail = (id) => api(`/api/plugins/${id}`);
+export const installPlugin = (pluginPath) => api('/api/plugins/install', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: pluginPath }),
+});
+export const uninstallPlugin = (id) => api(`/api/plugins/${id}`, { method: 'DELETE' });
+export const enablePlugin = (id) => api(`/api/plugins/${id}/enable`, { method: 'PUT' });
+export const disablePlugin = (id) => api(`/api/plugins/${id}/disable`, { method: 'PUT' });
+export const scanPlugins = () => api('/api/plugins/scan');
+
 export async function startPipeline(stages) {
   const res = await fetch(`${API_BASE}/api/pipeline`, {
     method: 'POST',

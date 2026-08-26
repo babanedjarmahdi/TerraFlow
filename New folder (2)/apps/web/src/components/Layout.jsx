@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { LayoutDashboard, UploadCloud, Workflow, Sparkles, FileSpreadsheet, Eye, Settings, TerminalSquare, Info, Bell, Search, ChevronDown, FolderTree } from 'lucide-react';
+import { LayoutDashboard, UploadCloud, Workflow, Sparkles, FileSpreadsheet, Eye, Settings, TerminalSquare, Info, Bell, Search, ChevronDown, FolderTree, Puzzle } from 'lucide-react';
 import Logo from './Logo';
 import { Dot } from './ui';
 import { getWorkspaces, switchWorkspace } from '../api';
@@ -14,6 +14,7 @@ export const NAV = [
 ];
 export const NAV_BOTTOM = [
   { id: '/workspaces', label: 'Workspaces', icon: FolderTree },
+  { id: '/plugins', label: 'Plugins', icon: Puzzle, pro: true },
   { id: '/settings', label: 'Settings', icon: Settings, pro: true },
   { id: '/logs', label: 'Logs', icon: TerminalSquare, pro: true },
   { id: '/about', label: 'About', icon: Info },
@@ -148,7 +149,7 @@ export function StatusBar({ msg, running, connected }) {
     <footer className="statusbar">
       <Dot tone={running ? 'info' : 'ok'} />
       <span className="live">{msg}</span>
-      <span className="nowrap">v0.7.2 · {connected ? 'SSE connected' : 'SSE offline'}</span>
+      <span className="nowrap">v0.7.3 · {connected ? 'SSE connected' : 'SSE offline'}</span>
     </footer>
   );
 }

@@ -16,6 +16,7 @@ import {
   listTemplates, getTemplate, registerTemplate, updateTemplate, deleteTemplate,
   templateVersionPath, activeTemplatePath,
   listPlugins, PLUGIN_TYPES, ENGINE_CONTRACT_VERSION,
+  getPluginInfo, installPlugin, uninstallPlugin, enablePlugin, disablePlugin, scanPluginDir,
   createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteWorkspace,
   setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace,
   restoreWorkspace, workspaceStats, isDefaultWorkspace,
@@ -383,12 +384,55 @@ route.post('/api/templates/:id/map', async (req, res) => {
 
 route.get('/api/status', (req, res) => res.json(service.status()));
 
-// ---- Plugin audit list (Professional UI) ----------------------------------
-// The built-in adapters declared as plugin-shaped implementations against the
-// stable contracts (input read / output inspect-draft-preview-apply / AI extract).
+// ---- Plugin management (Professional UI) ----------------------------------
 route.get('/api/plugins', (req, res) => {
-  const plugins = listPlugins().map((m) => ({ ...m, builtin: true, methods: m.contract }));
+  const plugins = listPlugins().map((m) => ({ ...m, methods: m.contract }));
   res.json({ plugins, types: PLUGIN_TYPES });
+});
+
+route.get('/api/plugins/:id', (req, res) => {
+  const info = getPluginInfo(req.params.id);
+  if (!info) return res.status(404).json({ error: `Plugin "${req.params.id}" not found` });
+  res.json(info);
+});
+
+route.post('/api/plugins/install', (req, res) => {
+  const { path: pluginPath } = req.body || {};
+  if (!pluginPath) return res.status(400).json({ error: 'path is required' });
+  try {
+    const result = installPlugin(pluginPath);
+    res.status(201).json(result);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.delete('/api/plugins/:id', (req, res) => {
+  try {
+    res.json(uninstallPlugin(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.put('/api/plugins/:id/enable', (req, res) => {
+  try {
+    res.json(enablePlugin(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.put('/api/plugins/:id/disable', (req, res) => {
+  try {
+    res.json(disablePlugin(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.get('/api/plugins/scan', (req, res) => {
+  res.json({ available: scanPluginDir() });
 });
 
 // ---- Uploads (raw KMZ file per request) ----------------------------------

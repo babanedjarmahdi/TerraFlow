@@ -10,7 +10,7 @@ export { createWorkflow, getWorkflow, listWorkflows, updateWorkflow, deleteWorkf
 export { buildDraft, getDraft, applyDraft, readJobRecords, isDbWorkflow, jobWorkDir, jobAiPath, jobDraftPath } from './draft.js';
 export { createWatchService, runWatcher, createWatcherManager, watcherStateDir } from './watch.js';
 export { createWatcher, getWatcher, listWatchers, updateWatcher, deleteWatcher, pushWatcherHistory, clearWatcherHistory, invalidateWatchersStore } from './watchers.js';
-export { PLUGIN_TYPES, CONTRACTS, validateManifest, validatePlugin, createInputPlugin, createOutputPlugin, createAiPlugin, createInputCsvPlugin, createOutputDatabasePlugin, listPlugins, resolvePlugin, createBuiltinPlugins } from './plugins.js';
+export { PLUGIN_TYPES, CONTRACTS, validateManifest, validatePlugin, createInputPlugin, createOutputPlugin, createAiPlugin, createInputCsvPlugin, createOutputDatabasePlugin, listPlugins, resolvePlugin, getPluginInfo, installPlugin, uninstallPlugin, enablePlugin, disablePlugin, scanPluginDir, createBuiltinPlugins } from './plugins.js';
 export { parseCsv, headersFromRows, recordsFromCsv, scanCsvFiles, resolveCsvFiles, readCsvSource } from './csv.js';
 export { coerceValue, cleanRecord, cleanRecords } from './cleaning.js';
 export { createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteWorkspace, setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace, restoreWorkspace, workspaceStats, isDefaultWorkspace, workspaceDir } from './workspaces.js';

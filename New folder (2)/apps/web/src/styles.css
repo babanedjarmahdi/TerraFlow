@@ -665,6 +665,20 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ws-card-active { border-color: var(--accent) !important; box-shadow: var(--shadow-glow); }
 
 /* ============================================================
+   Plugin detail overlay
+   ============================================================ */
+.plugin-detail-overlay {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(0,0,0,.5); backdrop-filter: blur(4px);
+  display: flex; justify-content: flex-end; align-items: stretch;
+}
+.plugin-detail-drawer {
+  width: 420px; max-width: 90vw; height: 100%;
+  border-radius: 0; border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+/* ============================================================
    Responsive
    ============================================================ */
 @media (max-width: 1000px) {
