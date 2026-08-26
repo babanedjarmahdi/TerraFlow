@@ -14,3 +14,4 @@ export { PLUGIN_TYPES, CONTRACTS, validateManifest, validatePlugin, createInputP
 export { parseCsv, headersFromRows, recordsFromCsv, scanCsvFiles, resolveCsvFiles, readCsvSource } from './csv.js';
 export { coerceValue, cleanRecord, cleanRecords } from './cleaning.js';
 export { createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteWorkspace, setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace, restoreWorkspace, workspaceStats, isDefaultWorkspace, workspaceDir } from './workspaces.js';
+export { loadUser, getUser, saveUser, deleteUser } from './user.js';

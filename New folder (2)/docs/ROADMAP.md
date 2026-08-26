@@ -202,8 +202,11 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
   uninstall / enable / disable lifecycle; external plugin loader with
   `manifest.json` validation; Professional UI Plugins page with detail drawer;
   `scanPluginDir` discovers available plugins in the directory.
-- **Local-first account scaffold**: "Continue as Local User"; offline-ready data
-  model; no real auth/cloud yet.
+- **Local-first account scaffold** ✅: "Continue as Local User" first-run gate;
+  local user store (`output/settings/user.json`) with display name, initials,
+  theme, mode preferences; `GET/POST/PUT/DELETE /api/user` routes; sidebar user
+  profile + topbar avatar wired to the user store; no real auth, no cloud, no
+  sessions — identity only.
 - Migrations tooling (`node-pg-migrate`), backups, Docker Compose for the whole
   stack (db + api + web).
 - v1.0 = a polished, production-ready, sellable workflow engine with the

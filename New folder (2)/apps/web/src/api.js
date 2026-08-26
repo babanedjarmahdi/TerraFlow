@@ -173,6 +173,16 @@ export const enablePlugin = (id) => api(`/api/plugins/${id}/enable`, { method: '
 export const disablePlugin = (id) => api(`/api/plugins/${id}/disable`, { method: 'PUT' });
 export const scanPlugins = () => api('/api/plugins/scan');
 
+// ---- User (local-first account) -------------------------------------------
+export const getUser = () => api('/api/user');
+export const createUser = (body) => api('/api/user', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+export const updateUser = (body) => api('/api/user', {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+export const deleteUser = () => api('/api/user', { method: 'DELETE' });
+
 export async function startPipeline(stages) {
   const res = await fetch(`${API_BASE}/api/pipeline`, {
     method: 'POST',

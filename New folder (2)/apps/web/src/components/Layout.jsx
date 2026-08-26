@@ -74,7 +74,7 @@ function WorkspaceSwitcher({ go }) {
   );
 }
 
-export function Sidebar({ route, go, mode, setMode }) {
+export function Sidebar({ route, go, mode, setMode, user }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -100,6 +100,13 @@ export function Sidebar({ route, go, mode, setMode }) {
 
       <div className="spacer" />
 
+      {user && (
+        <div className="sidebar-user" onClick={() => go('/settings')}>
+          <div className="avatar avatar-sm">{user.initials || 'U'}</div>
+          <span className="sidebar-user-name">{user.displayName}</span>
+        </div>
+      )}
+
       <div className="mode-switch">
         <button className={mode === 'basic' ? 'on' : ''} onClick={() => setMode('basic')}>Basic</button>
         <button className={mode === 'pro' ? 'on' : ''} onClick={() => setMode('pro')}>Professional</button>
@@ -119,7 +126,7 @@ export function Sidebar({ route, go, mode, setMode }) {
   );
 }
 
-export function TopBar({ route, provider, connected }) {
+export function TopBar({ route, provider, connected, user }) {
   return (
     <header className="topbar">
       <span className="crumb">
@@ -131,7 +138,7 @@ export function TopBar({ route, provider, connected }) {
       <button className="icon-btn" title="Search"><Search /></button>
       <button className="icon-btn" title="Notifications"><Bell /><span className="ping" /></button>
       <div className="flex gap-8">
-        <div className="avatar">MJ</div>
+        <div className="avatar" title={user?.displayName || 'Local User'}>{user?.initials || 'U'}</div>
         <ChevronDown size={14} style={{ color: 'var(--text-3)' }} />
       </div>
     </header>
@@ -149,7 +156,7 @@ export function StatusBar({ msg, running, connected }) {
     <footer className="statusbar">
       <Dot tone={running ? 'info' : 'ok'} />
       <span className="live">{msg}</span>
-      <span className="nowrap">v0.7.3 · {connected ? 'SSE connected' : 'SSE offline'}</span>
+      <span className="nowrap">v0.7.4 · {connected ? 'SSE connected' : 'SSE offline'}</span>
     </footer>
   );
 }

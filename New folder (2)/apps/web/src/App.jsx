@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar, TopBar, StatusBar } from './components/Layout';
 import { ToastProvider } from './components/ui';
+import UserGate from './components/UserGate';
 import { usePipelineEvents, usePoll, getStatus, getConfig } from './api';
 import Dashboard from './pages/Dashboard';
 import ImportWizard from './pages/ImportWizard';
@@ -37,6 +38,7 @@ function Shell() {
   const [statusMsg, setStatusMsg] = useState('TerraFlow Engine ready.');
   const [running, setRunning] = useState(false);
   const [provider, setProvider] = useState('');
+  const [user, setUser] = useState(null);
   const { data: status } = usePoll(getStatus, 3000);
   const { data: config } = usePoll(getConfig, 8000);
 
@@ -59,9 +61,9 @@ function Shell() {
 
   return (
     <div className="app-shell">
-      <Sidebar route={loc.pathname} go={go} mode={mode} setMode={switchMode} />
+      <Sidebar route={loc.pathname} go={go} mode={mode} setMode={switchMode} user={user} />
       <div className="main">
-        <TopBar route={loc.pathname} provider={prov} connected={sse.connected} />
+        <TopBar route={loc.pathname} provider={prov} connected={sse.connected} user={user} />
         <Routes>
           <Route path="/" element={<Dashboard setStatusMsg={setStatusMsg} />} />
           <Route path="/import" element={<ImportWizard />} />
@@ -70,7 +72,7 @@ function Shell() {
           <Route path="/ai" element={<ProGate mode={mode}><AIConfig /></ProGate>} />
           <Route path="/templates" element={<ProGate mode={mode}><ExcelTemplates /></ProGate>} />
           <Route path="/watchers" element={WATCHER_ENABLED ? <ProGate mode={mode}><Watchers /></ProGate> : <WatcherLanding />} />
-          <Route path="/settings" element={<ProGate mode={mode}><Settings mode={mode} setMode={switchMode} /></ProGate>} />
+          <Route path="/settings" element={<ProGate mode={mode}><Settings mode={mode} setMode={switchMode} user={user} setUser={setUser} /></ProGate>} />
           <Route path="/logs" element={<ProGate mode={mode}><Logs /></ProGate>} />
           <Route path="/workspaces" element={<Workspaces />} />
           <Route path="/plugins" element={<ProGate mode={mode}><Plugins /></ProGate>} />
@@ -86,7 +88,9 @@ export default function App() {
   return (
     <ToastProvider>
       <HashRouter>
-        <Shell />
+        <UserGate>
+          <Shell />
+        </UserGate>
       </HashRouter>
     </ToastProvider>
   );

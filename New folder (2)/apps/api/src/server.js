@@ -20,6 +20,7 @@ import {
   createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteWorkspace,
   setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace,
   restoreWorkspace, workspaceStats, isDefaultWorkspace,
+  loadUser, getUser, saveUser, deleteUser,
 } from '@terraflow/engine';
 import { testAiConnection, GROQ_FREE_MODELS } from '@terraflow/ai';
 import { inspectExcel, buildMapping, previewSheet, saveMappingProfile } from '@terraflow/excel';
@@ -995,6 +996,39 @@ route.post('/api/workspaces/restore', (req, res) => {
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// ---- User (local-first account scaffold) ----------------------------------
+route.get('/api/user', (req, res) => {
+  const user = getUser();
+  res.json({ user, onboarded: !!user });
+});
+
+route.post('/api/user', (req, res) => {
+  const body = req.body || {};
+  if (!body.displayName || !String(body.displayName).trim()) {
+    return res.status(400).json({ error: 'displayName is required' });
+  }
+  try {
+    const user = saveUser({ displayName: String(body.displayName).trim() });
+    res.status(201).json({ user, onboarded: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+route.put('/api/user', (req, res) => {
+  const body = req.body || {};
+  try {
+    const user = saveUser(body);
+    res.json({ user, onboarded: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.delete('/api/user', (req, res) => {
+  res.json(deleteUser());
 });
 
 // ---- SSE ----------------------------------------------------------------
