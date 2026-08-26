@@ -140,8 +140,10 @@ workbook (backs it up first) — use it deliberately, prefer `fill` otherwise.
 | GET | `/api/watch` | Watch status |
 | POST | `/api/watch/start` · `/api/watch/stop` | Start / stop folder watching |
 
-The full job-based surface and its `/api/v1/` target shape are described in
-[docs/ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md) §11.
+Every business route is served on **both** prefixes by the same handler —
+`/api/X` (legacy) ≡ `/api/v1/X` (stable, additive-only). The live catalog is
+at `GET /api/v1`, the OpenAPI dump at `GET /api/v1/openapi.json`; conventions
+and policy are documented in [docs/API_V1.md](docs/API_V1.md).
 
 ## Repo layout
 
@@ -171,6 +173,7 @@ output/              # generated JSON + Excel (git-ignored)
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | DB schema, ID scheme, price rules, AI fields, Excel columns, Job model |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Setup, running, watcher, API/web, troubleshooting |
 | [docs/ENGINE_API.md](docs/ENGINE_API.md) | **Embeddable engine contract** — `runPipeline` parameters, stage registry, event schema |
+| [docs/API_V1.md](docs/API_V1.md) | **Versioned REST surface** — `/api/v1` conventions, catalog, embedding notes |
 | [docs/STATUS.md](docs/STATUS.md) | **Live task tracker** — what's done / not done, step-by-step |
 
 ## Notes

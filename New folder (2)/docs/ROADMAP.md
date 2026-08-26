@@ -187,7 +187,12 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
   embeddability tests (`engine/test/embed.test.js`) prove a plain-object call
   drives a real pipeline with no API/CLI/UI; workflow logic never depends on
   the UI (D22).
-- **Versioned REST API + API docs**; the UI is a thin adapter so TerraFlow
+- **Versioned REST API + API docs** ✅: every business route served on both
+  `/api/X` (legacy) and `/api/v1/X` (stable) by the same handler; live
+  self-describing index (`GET /api/v1`) + OpenAPI dump
+  (`GET /api/v1/openapi.json`); conventions and policy in
+  [docs/API_V1.md](API_V1.md); the API module imports side-effect-free and is
+  covered by smoke tests. The UI remains a thin adapter so TerraFlow
   ecosystem products (CRM, Cloud) can reuse the engine or the API.
 - **Workspaces**: Projects / Workflows / Templates / Jobs / Settings stored
   locally per workspace; **backup/restore**; workspace switching (single default

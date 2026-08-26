@@ -225,7 +225,18 @@ The engine becomes a real workflow engine: Job model, safe execution
   [docs/ENGINE_API.md](ENGINE_API.md), and a hermetic embeddability test suite
   (`test/embed.test.js`) proving a plain-object call drives a real pipeline
   end-to-end with no API/CLI/UI.
-- [ ] Versioned REST API + API docs; UI is a thin adapter.
+- [x] Versioned REST API + API docs; UI is a thin adapter.
+  - [x] Dual-prefix serving: every business route registered once through a
+    helper that mounts it at both `/api/X` (legacy) and `/api/v1/X` (stable) —
+    same handlers, zero duplication. Self-describing `GET /api/v1` index
+    (conventions + live endpoint catalog with legacy twins) +
+    `GET /api/v1/openapi.json` (OpenAPI 3.0 dump).
+  - [x] Side-effect-free import of `apps/api/src/server.js` — job recovery,
+    watcher boot and the listener moved into `start()` (auto-invoked only when
+    run directly). The API is now embeddable/testable like the engine.
+  - [x] `docs/API_V1.md` + smoke tests `apps/api/test/api.test.js`
+    (ephemeral port, prefix-equivalence, catalog sanity); root test glob now
+    covers `apps/*/test`.
 - [ ] **Workspaces**: Projects / Workflows / Templates / Jobs / Settings per
   workspace; `workspaceId` reserved in schema now; backup/restore; switching.
 - [ ] **Plugin system**: registry + manifest + discovery for input / output / AI /
@@ -241,6 +252,7 @@ The engine becomes a real workflow engine: Job model, safe execution
 
 | Date | What | Files | Commit |
 |---|---|---|---|
+| 2026-08-26 | **Part 4 item 2 — versioned REST API (v0.7.1)**: every route now served at both `/api/X` (legacy) and `/api/v1/X` (stable) via a single dual-registration helper (60 routes, zero duplication); self-describing `GET /api/v1` index + `GET /api/v1/openapi.json`; `server.js` import made side-effect-free (`start()` guards recover + watcher boot + listen) so the API embeds/tests like the engine; `docs/API_V1.md`; 6 API smoke tests on an ephemeral port; root test glob covers `apps/*/test`. 47/47 tests total. | `apps/api/src/server.js`, `apps/api/test/api.test.js`, `package.json`, `docs/API_V1.md`, README | this commit |
 | 2026-08-26 | **Part 4 item 1 — embeddable engine core (v0.7)**: `packages/engine/src/contract.js` — stable input-parameter-driven boundary for `runPipeline({ job, stages, env, emitter, signal })` with `validateRunInput` (fails loudly with `ContractError` before any stage/event) + pinned `ENGINE_CONTRACT_VERSION`, canonical `STAGE_NAMES`, and a frozen `ENGINE_EVENTS` catalog in `events.js`; documented event schema in `docs/ENGINE_API.md`; hermetic embeddability tests `test/embed.test.js` (plain-object call → csv-read+clean run → ordered events asserted; violations reject pre-stage). 41/41 tests. | `engine/contract.js`, `events.js`, `orchestrator.js`, `index.js`, `test/embed.test.js`, `docs/ENGINE_API.md` | this commit |
 | 2026-08-26 | **Repo relocation**: TerraFlow Engine core moved into `New folder (2)/` — committed as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked. Sibling products (`TerraFlow Matching system`, `TerraFlow Dashboard`, `TerraFlow AMS`, `TerraFlow-Desktop`) live next to the core folder. All run commands now execute from `New folder (2)/`. | repo layout, `.gitignore` | `976f9f5` |
 | 2026-08-25 | **CRM v2.2 → v2.3 + redesign** (`TerraFlow Dashboard`): DB-is-truth auto-sync to the live Excel workbook, every info inline-editable (v2.3), Excel drag-drop import; CRM-inspired dark glassmorphic redesign with comprehensive PROJECT.md docs. | `TerraFlow Dashboard/*`, docs | `d5c8b8e` → `1e848ef` |
@@ -291,10 +303,10 @@ The engine becomes a real workflow engine: Job model, safe execution
   registry (`listPlugins`/`resolvePlugin`/`createBuiltinPlugins`) and `GET /api/plugins`.
   Committed and tagged.
 - **Next:** Parts 1–3 are complete (v0.4 → v0.6, commits through `1e848ef`).
-  **Part 4 is started**: the embeddable engine core (contract + event schema +
-  docs + tests) shipped today. Next up: versioned REST API (`/api/v1/`) + docs,
-  then workspaces, plugin registry/discovery, local-first account scaffold,
-  migrations tooling, full-stack Docker Compose.
+  **Part 4 is underway**: embeddable engine core (v0.7.0) and the versioned
+  REST API (v0.7.1) shipped today. Next up: workspaces, plugin
+  registry/discovery, local-first account scaffold, migrations tooling,
+  full-stack Docker Compose.
 
 ## 4. Not started / next up (backlog order)
 

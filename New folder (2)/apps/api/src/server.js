@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import express from 'express';
 import {
   runPipeline, createEmitter, loadConfig, createJob, getJob, listJobs, updateJob, pushJobLog,
@@ -15,7 +15,7 @@ import {
   usageStatus, resetAiUsage,
   listTemplates, getTemplate, registerTemplate, updateTemplate, deleteTemplate,
   templateVersionPath, activeTemplatePath,
-  listPlugins, PLUGIN_TYPES,
+  listPlugins, PLUGIN_TYPES, ENGINE_CONTRACT_VERSION,
 } from '@terraflow/engine';
 import { testAiConnection, GROQ_FREE_MODELS } from '@terraflow/ai';
 import { inspectExcel, buildMapping, previewSheet, saveMappingProfile } from '@terraflow/excel';
@@ -158,9 +158,28 @@ class JobService {
 }
 
 const service = new JobService(process.env);
-service.recover();
 const app = express();
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+
+// ---- Route registration helpers (v0.7.1 versioned surface) -----------------
+// Every business route is registered TWICE by one call: its legacy path
+// (`/api/...`) and its versioned twin (`/api/v1/...`). The versioned surface
+// is additive and stable; legacy paths keep working until a v2 breaking change.
+// The catalog doubles as the self-describing index served at GET /api/v1.
+const V1_PREFIX = '/api/v1';
+const ROUTE_CATALOG = [];
+function register(method, pathArg, handlers) {
+  if (typeof pathArg === 'string' && pathArg.startsWith('/api/') && !pathArg.startsWith(V1_PREFIX)) {
+    const v1Path = V1_PREFIX + pathArg.slice('/api'.length);
+    ROUTE_CATALOG.push({ method: method.toUpperCase(), path: v1Path, legacy: pathArg });
+    app[method](v1Path, ...handlers);
+  }
+  return app[method](pathArg, ...handlers);
+}
+const route = {};
+for (const m of ['get', 'post', 'put', 'delete']) {
+  route[m] = (...args) => register(m, args[0], args.slice(1));
+}
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(JOBS_DIR, { recursive: true });
@@ -176,7 +195,7 @@ app.use((req, res, next) => {
 });
 
 // ---- Core ----------------------------------------------------------------
-app.get('/api/health', async (req, res) => {
+route.get('/api/health', async (req, res) => {
   let db = 'down';
   const client = createDb(process.env);
   try {
@@ -191,7 +210,7 @@ app.get('/api/health', async (req, res) => {
   res.json({ status: 'ok', db, time: new Date().toISOString() });
 });
 
-app.get('/api/config', (req, res) => {
+route.get('/api/config', (req, res) => {
   const c = loadConfig(process.env);
   res.json({
     sourceKmzDir: c.sourceKmzDir,
@@ -237,9 +256,9 @@ function publicAiSettings() {
   };
 }
 
-app.get('/api/settings/ai', (req, res) => res.json(publicAiSettings()));
+route.get('/api/settings/ai', (req, res) => res.json(publicAiSettings()));
 
-app.put('/api/settings/ai', (req, res) => {
+route.put('/api/settings/ai', (req, res) => {
   const body = req.body || {};
   const patch = {};
   for (const k of AI_SETTING_KEYS) {
@@ -266,7 +285,7 @@ app.put('/api/settings/ai', (req, res) => {
   }
 });
 
-app.post('/api/settings/ai/test', async (req, res) => {
+route.post('/api/settings/ai/test', async (req, res) => {
   const saved = loadConfig(process.env).ai;
   const body = req.body || {};
   const result = await testAiConnection({
@@ -279,21 +298,21 @@ app.post('/api/settings/ai/test', async (req, res) => {
 });
 
 // Daily free-tier token budget: how much of today's credit is left.
-app.get('/api/settings/ai/usage', (req, res) => {
+route.get('/api/settings/ai/usage', (req, res) => {
   res.json(usageStatus(loadConfig(process.env).ai));
 });
 
-app.post('/api/settings/ai/usage/reset', (req, res) => {
+route.post('/api/settings/ai/usage/reset', (req, res) => {
   resetAiUsage();
   res.json(usageStatus(loadConfig(process.env).ai));
 });
 
 // ---- Excel templates (Professional mode) ----------------------------------
-app.get('/api/templates', (req, res) => {
+route.get('/api/templates', (req, res) => {
   res.json({ templates: listTemplates() });
 });
 
-app.post('/api/templates', async (req, res) => {
+route.post('/api/templates', async (req, res) => {
   const { name, file } = req.body || {};
   try {
     const template = await registerTemplate({ name, filePath: file?.path });
@@ -303,13 +322,13 @@ app.post('/api/templates', async (req, res) => {
   }
 });
 
-app.get('/api/templates/:id', (req, res) => {
+route.get('/api/templates/:id', (req, res) => {
   const template = getTemplate(req.params.id);
   if (!template) return res.status(404).json({ error: 'Template not found' });
   res.json({ template });
 });
 
-app.put('/api/templates/:id', async (req, res) => {
+route.put('/api/templates/:id', async (req, res) => {
   try {
     const template = await updateTemplate(req.params.id, req.body || {});
     res.json({ template });
@@ -318,7 +337,7 @@ app.put('/api/templates/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/templates/:id', (req, res) => {
+route.delete('/api/templates/:id', (req, res) => {
   try {
     res.json(deleteTemplate(req.params.id));
   } catch (e) {
@@ -326,7 +345,7 @@ app.delete('/api/templates/:id', (req, res) => {
   }
 });
 
-app.get('/api/templates/:id/versions/:v/download', (req, res) => {
+route.get('/api/templates/:id/versions/:v/download', (req, res) => {
   try {
     res.download(templateVersionPath(req.params.id, req.params.v));
   } catch (e) {
@@ -335,7 +354,7 @@ app.get('/api/templates/:id/versions/:v/download', (req, res) => {
 });
 
 // Render a live cell-grid preview of the active version's data sheet.
-app.get('/api/templates/:id/preview', async (req, res) => {
+route.get('/api/templates/:id/preview', async (req, res) => {
   try {
     const rows = Math.min(parseInt(req.query.rows) || 10, 25);
     const cols = Math.min(parseInt(req.query.cols) || 12, 20);
@@ -348,7 +367,7 @@ app.get('/api/templates/:id/preview', async (req, res) => {
 
 // Build the grounded field->column mapping for the active workbook
 // (reuses the wizard's mapping engine; returns validation + autoCreate).
-app.post('/api/templates/:id/map', async (req, res) => {
+route.post('/api/templates/:id/map', async (req, res) => {
   const template = getTemplate(req.params.id);
   if (!template) return res.status(404).json({ error: 'Template not found' });
   try {
@@ -359,18 +378,18 @@ app.post('/api/templates/:id/map', async (req, res) => {
   }
 });
 
-app.get('/api/status', (req, res) => res.json(service.status()));
+route.get('/api/status', (req, res) => res.json(service.status()));
 
 // ---- Plugin audit list (Professional UI) ----------------------------------
 // The built-in adapters declared as plugin-shaped implementations against the
 // stable contracts (input read / output inspect-draft-preview-apply / AI extract).
-app.get('/api/plugins', (req, res) => {
+route.get('/api/plugins', (req, res) => {
   const plugins = listPlugins().map((m) => ({ ...m, builtin: true, methods: m.contract }));
   res.json({ plugins, types: PLUGIN_TYPES });
 });
 
 // ---- Uploads (raw KMZ file per request) ----------------------------------
-app.post('/api/uploads', express.raw({ type: 'application/octet-stream', limit: '200mb' }), (req, res) => {
+route.post('/api/uploads', express.raw({ type: 'application/octet-stream', limit: '200mb' }), (req, res) => {
   if (!req.body || !req.body.length) return res.status(400).json({ error: 'Empty body' });
   const name = path.basename(String(req.query.name || 'upload.kmz'));
   const dest = path.join(UPLOADS_DIR, `${Date.now()}_${name}`);
@@ -379,7 +398,7 @@ app.post('/api/uploads', express.raw({ type: 'application/octet-stream', limit: 
 });
 
 // ---- Excel inspect / mapping ---------------------------------------------
-app.post('/api/excel/inspect', async (req, res) => {
+route.post('/api/excel/inspect', async (req, res) => {
   const templatePath = req.body?.templatePath || process.env.EXCEL_TEMPLATE;
   if (!templatePath) return res.status(400).json({ error: 'No template configured (EXCEL_TEMPLATE)' });
   try {
@@ -389,7 +408,7 @@ app.post('/api/excel/inspect', async (req, res) => {
   }
 });
 
-app.post('/api/excel/mapping', async (req, res) => {
+route.post('/api/excel/mapping', async (req, res) => {
   const templatePath = req.body?.templatePath || process.env.EXCEL_TEMPLATE;
   if (!templatePath) return res.status(400).json({ error: 'No template configured (EXCEL_TEMPLATE)' });
   try {
@@ -400,7 +419,7 @@ app.post('/api/excel/mapping', async (req, res) => {
 });
 
 // Save the (validated) mapping as the template's profile for reuse.
-app.post('/api/excel/mapping/profile', async (req, res) => {
+route.post('/api/excel/mapping/profile', async (req, res) => {
   const templatePath = req.body?.templatePath || process.env.EXCEL_TEMPLATE;
   if (!templatePath) return res.status(400).json({ error: 'No template configured (EXCEL_TEMPLATE)' });
   try {
@@ -414,7 +433,7 @@ app.post('/api/excel/mapping/profile', async (req, res) => {
 });
 
 // ---- Jobs ----------------------------------------------------------------
-app.post('/api/jobs', (req, res) => {
+route.post('/api/jobs', (req, res) => {
   const body = req.body || {};
   const steps = Array.isArray(body.steps) && body.steps.length ? body.steps : null;
   const job = createJob({
@@ -437,14 +456,14 @@ app.post('/api/jobs', (req, res) => {
   res.status(201).json({ job, started });
 });
 
-app.get('/api/jobs', (req, res) => {
+route.get('/api/jobs', (req, res) => {
   res.json(listJobs(Number(req.query.limit) || 50));
 });
 
 // Aggregated PERSISTED log viewer feed: every log entry the engine ever pushed
 // to a job (from output/jobs/jobs.json), newest first. Supports level filter,
 // free-text search and JSON/text export — the professional log viewer.
-app.get('/api/logs', (req, res) => {
+route.get('/api/logs', (req, res) => {
   const limit = Number(req.query.limit) || 1000;
   const level = String(req.query.level || '').toLowerCase();
   const q = String(req.query.q || '').toLowerCase();
@@ -469,7 +488,7 @@ app.get('/api/logs', (req, res) => {
   });
 });
 
-app.get('/api/jobs/:id', (req, res) => {
+route.get('/api/jobs/:id', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   res.json(job);
@@ -478,7 +497,7 @@ app.get('/api/jobs/:id', (req, res) => {
 // Re-run an existing (terminal) job: clone its config into a NEW job so run
 // history keeps one row per attempt, then start it. Watch-sync jobs re-run
 // against their stored folder/state paths via the same stages.
-app.post('/api/jobs/:id/re-run', (req, res) => {
+route.post('/api/jobs/:id/re-run', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   if (job.status === 'running' || job.status === 'queued') {
@@ -498,7 +517,7 @@ app.post('/api/jobs/:id/re-run', (req, res) => {
   res.status(201).json({ job, started });
 });
 
-app.post('/api/jobs/:id/run', (req, res) => {
+route.post('/api/jobs/:id/run', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   const stages = Array.isArray(req.body?.stages) && req.body.stages.length ? req.body.stages : job.steps;
@@ -507,7 +526,7 @@ app.post('/api/jobs/:id/run', (req, res) => {
   res.status(202).json({ jobId: job.id, stages, started: true });
 });
 
-app.post('/api/jobs/:id/cancel', (req, res) => {
+route.post('/api/jobs/:id/cancel', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   if (job.status === 'completed' || job.status === 'failed' || job.status === 'canceled') {
@@ -517,7 +536,7 @@ app.post('/api/jobs/:id/cancel', (req, res) => {
   res.json({ jobId: job.id, cancelRequested: ok });
 });
 
-app.post('/api/jobs/:id/draft', async (req, res) => {
+route.post('/api/jobs/:id/draft', async (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   try {
@@ -533,7 +552,7 @@ app.post('/api/jobs/:id/draft', async (req, res) => {
   }
 });
 
-app.get('/api/jobs/:id/draft', (req, res) => {
+route.get('/api/jobs/:id/draft', (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   const draft = getDraft(job.id);
@@ -541,7 +560,7 @@ app.get('/api/jobs/:id/draft', (req, res) => {
   res.json(draft);
 });
 
-app.post('/api/jobs/:id/apply', async (req, res) => {
+route.post('/api/jobs/:id/apply', async (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: `Job ${req.params.id} not found` });
   try {
@@ -558,7 +577,7 @@ app.post('/api/jobs/:id/apply', async (req, res) => {
   }
 });
 
-app.get('/api/jobs/:id/download', (req, res) => {
+route.get('/api/jobs/:id/download', (req, res) => {
   const job = getJob(req.params.id);
   if (!job || !job.output) return res.status(404).json({ error: 'No output for this job yet' });
   const file = req.query.file === 'backup' && job.output.backup ? job.output.backup : job.output.outputPath;
@@ -567,10 +586,10 @@ app.get('/api/jobs/:id/download', (req, res) => {
 });
 
 // ---- Workflows -----------------------------------------------------------
-app.get('/api/workflows', (req, res) => res.json(listWorkflows()));
+route.get('/api/workflows', (req, res) => res.json(listWorkflows()));
 
 // Unified catalog: every workflow (import = one-shot, watch = background), type-tagged.
-app.get('/api/workflows/all', (req, res) => {
+route.get('/api/workflows/all', (req, res) => {
   const imports = listWorkflows().map((w) => ({ ...w, type: 'import' }));
   const watches = watcherManager.statusList().map((w) => ({ ...w, type: 'watch' }));
   const all = [...imports, ...watches].sort((a, b) =>
@@ -578,7 +597,7 @@ app.get('/api/workflows/all', (req, res) => {
   res.json(all);
 });
 
-app.post('/api/workflows', (req, res) => {
+route.post('/api/workflows', (req, res) => {
   const body = req.body || {};
   try {
     const workflow = createWorkflow({
@@ -597,7 +616,7 @@ app.post('/api/workflows', (req, res) => {
   }
 });
 
-app.post('/api/workflows/import', (req, res) => {
+route.post('/api/workflows/import', (req, res) => {
   try {
     const workflow = importWorkflow(req.body || {});
     res.status(201).json(workflow);
@@ -606,27 +625,27 @@ app.post('/api/workflows/import', (req, res) => {
   }
 });
 
-app.get('/api/workflows/:id', (req, res) => {
+route.get('/api/workflows/:id', (req, res) => {
   const workflow = getWorkflow(req.params.id);
   if (!workflow) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   res.json(workflow);
 });
 
-app.put('/api/workflows/:id', (req, res) => {
+route.put('/api/workflows/:id', (req, res) => {
   const body = req.body || {};
   const workflow = updateWorkflow(req.params.id, body);
   if (!workflow) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   res.json(workflow);
 });
 
-app.delete('/api/workflows/:id', (req, res) => {
+route.delete('/api/workflows/:id', (req, res) => {
   const ok = deleteWorkflow(req.params.id);
   if (!ok) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   res.json({ ok: true });
 });
 
 // Run a workflow as a new job (workflow becomes the job's source of truth).
-app.post('/api/workflows/:id/run', (req, res) => {
+route.post('/api/workflows/:id/run', (req, res) => {
   const workflow = getWorkflow(req.params.id);
   if (!workflow) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   const body = req.body || {};
@@ -661,13 +680,13 @@ app.post('/api/workflows/:id/run', (req, res) => {
   res.status(201).json({ job, started });
 });
 
-app.post('/api/workflows/:id/duplicate', (req, res) => {
+route.post('/api/workflows/:id/duplicate', (req, res) => {
   const workflow = duplicateWorkflow(req.params.id);
   if (!workflow) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   res.status(201).json(workflow);
 });
 
-app.get('/api/workflows/:id/export', (req, res) => {
+route.get('/api/workflows/:id/export', (req, res) => {
   const exported = exportWorkflow(req.params.id);
   if (!exported) return res.status(404).json({ error: `Workflow ${req.params.id} not found` });
   res.set('Content-Disposition', `attachment; filename="workflow-${req.params.id}.json"`);
@@ -692,16 +711,16 @@ const watchService = createWatchService({
   },
 });
 
-app.get('/api/watch', (req, res) => res.json(watchService.status()));
+route.get('/api/watch', (req, res) => res.json(watchService.status()));
 
-app.post('/api/watch/start', (req, res) => {
+route.post('/api/watch/start', (req, res) => {
   const ok = watchService.start();
   if (!ok) return res.status(400).json({ error: 'Cannot start watch — check SOURCE_KMZ_DIR' });
   service.broadcast('watch:state', { watching: true });
   res.json(watchService.status());
 });
 
-app.post('/api/watch/stop', (req, res) => {
+route.post('/api/watch/stop', (req, res) => {
   watchService.stop();
   service.broadcast('watch:state', { watching: false });
   res.json(watchService.status());
@@ -710,7 +729,7 @@ app.post('/api/watch/stop', (req, res) => {
 // ---- File browser (local-first path picking) ------------------------------
 // A small server-side explorer so the UI can pick absolute paths for watchers
 // (folders/files) and destination workbooks. Local app, same machine.
-app.get('/api/fs/roots', (req, res) => {
+route.get('/api/fs/roots', (req, res) => {
   const home = os.homedir();
   const roots = [];
   const push = (name, p) => { if (p && fs.existsSync(p)) roots.push({ name, path: p }); };
@@ -726,7 +745,7 @@ app.get('/api/fs/roots', (req, res) => {
   res.json({ roots, home });
 });
 
-app.get('/api/fs/list', (req, res) => {
+route.get('/api/fs/list', (req, res) => {
   const target = String(req.query.path || '');
   let resolved = target;
   if (!resolved || resolved === '~') resolved = os.homedir();
@@ -776,11 +795,10 @@ const watcherManager = createWatcherManager({
   createJob: (opts) => createJob(opts),
   runJob: (job) => service.run(job, job.steps),
 });
-watcherManager.boot();
 
-app.get('/api/watchers', (req, res) => res.json(watcherManager.statusList()));
+route.get('/api/watchers', (req, res) => res.json(watcherManager.statusList()));
 
-app.post('/api/watchers', (req, res) => {
+route.post('/api/watchers', (req, res) => {
   const err = validateWatcherDestination(req.body || {});
   if (err) return res.status(400).json({ error: err });
   const w = createWatcher(req.body || {});
@@ -789,13 +807,13 @@ app.post('/api/watchers', (req, res) => {
   res.status(201).json(started ? { ...w, runtime: started } : watcherManager.statusOf(w.id));
 });
 
-app.get('/api/watchers/:id', (req, res) => {
+route.get('/api/watchers/:id', (req, res) => {
   const w = watcherManager.statusOf(req.params.id);
   if (!w) return res.status(404).json({ error: `Watcher ${req.params.id} not found` });
   res.json(w);
 });
 
-app.put('/api/watchers/:id', (req, res) => {
+route.put('/api/watchers/:id', (req, res) => {
   const err = validateWatcherDestination(req.body || {});
   if (err) return res.status(400).json({ error: err });
   const w = updateWatcher(req.params.id, req.body || {});
@@ -803,27 +821,27 @@ app.put('/api/watchers/:id', (req, res) => {
   res.json(watcherManager.statusOf(w.id));
 });
 
-app.delete('/api/watchers/:id', (req, res) => {
+route.delete('/api/watchers/:id', (req, res) => {
   watcherManager.stop(req.params.id);
   const ok = deleteWatcher(req.params.id);
   if (!ok) return res.status(404).json({ error: `Watcher ${req.params.id} not found` });
   res.json({ ok: true });
 });
 
-app.post('/api/watchers/:id/start', (req, res) => {
+route.post('/api/watchers/:id/start', (req, res) => {
   const r = watcherManager.start(req.params.id);
   if (!r.ok) return res.status(400).json({ error: r.error || 'Cannot start watcher' });
   service.broadcast('watch:state', { watching: true, watcherId: Number(req.params.id) });
   res.json(watcherManager.statusOf(req.params.id));
 });
 
-app.post('/api/watchers/:id/stop', (req, res) => {
+route.post('/api/watchers/:id/stop', (req, res) => {
   watcherManager.stop(req.params.id);
   service.broadcast('watch:state', { watching: false, watcherId: Number(req.params.id) });
   res.json(watcherManager.statusOf(req.params.id));
 });
 
-app.post('/api/watchers/:id/sync', (req, res) => {
+route.post('/api/watchers/:id/sync', (req, res) => {
   const w = getWatcher(req.params.id);
   if (!w) return res.status(404).json({ error: `Watcher ${req.params.id} not found` });
   const r = watcherManager.syncNow(w.id);
@@ -831,14 +849,14 @@ app.post('/api/watchers/:id/sync', (req, res) => {
   res.json({ ok: true, job: 'queued', watcherId: w.id });
 });
 
-app.post('/api/watchers/:id/history/clear', (req, res) => {
+route.post('/api/watchers/:id/history/clear', (req, res) => {
   const ok = clearWatcherHistory(req.params.id);
   if (!ok) return res.status(404).json({ error: `Watcher ${req.params.id} not found` });
   res.json({ ok: true });
 });
 
 // ---- Properties (read from Postgres) -------------------------------------
-app.get('/api/properties', async (req, res) => {
+route.get('/api/properties', async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 100, 1000);
   const client = createDb(process.env);
   try {
@@ -888,11 +906,11 @@ function sse(req, res) {
   });
 }
 
-app.get('/api/pipeline/events', sse);
-app.get('/api/jobs/events', sse);
+route.get('/api/pipeline/events', sse);
+route.get('/api/jobs/events', sse);
 
 // ---- Legacy: start the default pipeline (extract->ai->db->fill) ----------
-app.post('/api/pipeline', (req, res) => {
+route.post('/api/pipeline', (req, res) => {
   const stages = Array.isArray(req.body?.stages) && req.body.stages.length
     ? req.body.stages
     : ['extract', 'ai', 'db', 'fill'];
@@ -908,22 +926,71 @@ app.post('/api/pipeline', (req, res) => {
   res.status(202).json({ status: 'started', stages, jobId: job.id });
 });
 
+// ---- Versioned API surface: self-describing index + machine catalog -------
+// Every business route exists twice (legacy /api/X and stable /api/v1/X) via
+// the register() helper; these two endpoints document that surface live.
+app.get('/api/v1', (req, res) => {
+  res.json({
+    name: 'TerraFlow API',
+    version: 1,
+    engineContractVersion: ENGINE_CONTRACT_VERSION,
+    conventions: {
+      legacyPrefix: '/api',
+      versionedPrefix: '/api/v1',
+      mapping: 'every /api/v1/<X> mirrors the legacy /api/<X> handler exactly',
+      errors: '{ "error": string } with 4xx/5xx status codes',
+      events: 'SSE at /api/v1/pipeline/events and /api/v1/jobs/events (?jobId= filter)',
+      auth: 'none (local-first; see docs/OPERATIONS.md section 8 before exposing a tunnel)',
+    },
+    endpoints: ROUTE_CATALOG.map((e) => ({ method: e.method, path: e.path, legacy: e.legacy })),
+  });
+});
+
+app.get('/api/v1/openapi.json', (req, res) => {
+  const paths = {};
+  for (const e of ROUTE_CATALOG) {
+    paths[e.path] = paths[e.path] || {};
+    paths[e.path][e.method.toLowerCase()] = {
+      summary: `${e.method} ${e.path}`,
+      description: `Mirrors the legacy handler ${e.legacy}.`,
+      tags: ['terraflow-v1'],
+    };
+  }
+  res.json({
+    openapi: '3.0.0',
+    info: { title: 'TerraFlow Engine API', version: '1.0.0', description: 'Versioned REST surface. Additive evolution only; breaking changes ship as /api/v2.' },
+    servers: [{ url: '/', description: 'this host' }],
+    paths,
+  });
+});
+
 app.use((req, res) => res.status(404).json({ error: `No route: ${req.method} ${req.path}` }));
 
-app.listen(PORT, () => {
-  console.log(`TerraFlow API listening on http://localhost:${PORT}`);
-  console.log(`  GET  /api/health | /api/config | /api/status | /api/properties`);
-  console.log(`  GET  /api/plugins | /api/jobs | /api/jobs/:id | /api/watch`);
-  console.log(`  POST /api/uploads | /api/excel/inspect | /api/excel/mapping`);
-  console.log(`  GET|PUT /api/settings/ai | POST /api/settings/ai/test | GET /api/settings/ai/usage | POST /api/settings/ai/usage/reset`);
-  console.log(`  GET|POST /api/templates | GET|PUT|DELETE /api/templates/:id`);
-  console.log(`  POST /api/templates/:id/map | GET /api/templates/:id/preview | GET /api/templates/:id/versions/:v/download`);
-  console.log(`  GET  /api/jobs | /api/jobs/:id | /api/watch`);
-  console.log(`  GET|POST /api/watchers | GET|PUT|DELETE /api/watchers/:id`);
-  console.log(`  POST /api/watchers/:id/start | /stop | /sync | /history/clear`);
-  console.log(`  GET /api/fs/roots | /api/fs/list  (local path browser)`);
-  console.log(`  GET|POST /api/workflows | POST /api/workflows/import | GET|PUT|DELETE /api/workflows/:id`);
-  console.log(`  POST /api/workflows/:id/run | /duplicate | GET /api/workflows/:id/export`);
-  console.log(`  GET  /api/jobs/:id/download | /api/jobs/:id/draft`);
-  console.log(`  GET  /api/pipeline/events | /api/jobs/events  (SSE)`);
-});
+// ---- Boot ------------------------------------------------------------------
+// Importing this module is side-effect-free apart from store reads/mkdirs:
+// job recovery, watcher auto-start and the HTTP listener only happen via
+// start() — invoked automatically when run directly (`npm run api`), never on
+// import. This keeps the API embeddable and testable like the engine (v0.7).
+export function start({ port = PORT } = {}) {
+  service.recover();
+  watcherManager.boot();
+  return new Promise((resolve) => {
+    app.listen(port, () => {
+      console.log(`TerraFlow API listening on http://localhost:${port}`);
+      console.log(`  GET  /api/health | /api/config | /api/status | /api/properties`);
+      console.log(`  Versioned surface: /api/v1 (+ /api/v1/openapi.json) — every /api route mirrored`);
+      resolve(app);
+    });
+  });
+}
+
+const isMain = (() => {
+  try {
+    return import.meta.url === pathToFileURL(path.resolve(process.argv[1] || '')).href;
+  } catch {
+    return false;
+  }
+})();
+if (isMain) start();
+
+export { app, service, watcherManager };
