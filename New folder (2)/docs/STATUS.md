@@ -237,7 +237,7 @@ The engine becomes a real workflow engine: Job model, safe execution
   - [x] `docs/API_V1.md` + smoke tests `apps/api/test/api.test.js`
     (ephemeral port, prefix-equivalence, catalog sanity); root test glob now
     covers `apps/*/test`.
-- [ ] **Workspaces**: Projects / Workflows / Templates / Jobs / Settings per
+- [x] **Workspaces**: Projects / Workflows / Templates / Jobs / Settings per
   workspace; `workspaceId` reserved in schema now; backup/restore; switching.
 - [ ] **Plugin system**: registry + manifest + discovery for input / output / AI /
   workflow plugins; local plugin directory; Professional UI lists plugins.
@@ -252,6 +252,7 @@ The engine becomes a real workflow engine: Job model, safe execution
 
 | Date | What | Files | Commit |
 |---|---|---|---|
+| 2026-08-26 | **Part 4 item 3 — workspaces (v0.7.2) + Excel corruption fix**: (a) `engine/workspaces.js` — workspace store (CRUD, backup tar.gz/zip, restore, active workspace tracking, stats); workspace-aware stores (`jobs.js`, `workflows.js`, `watchers.js`, `templates.js` — new workspaces get `output/workspaces/<id>/` dirs, default uses flat `output/`); workspace path resolvers in `config.js`; API routes `GET/POST/PUT/DELETE /api/workspaces`, `POST /api/workspaces/switch`, `POST /api/workspaces/:id/backup`, `POST /api/workspaces/restore`, `GET /api/workspaces/:id/stats`; workspace switcher dropdown in sidebar + full Workspaces management page (`pages/Workspaces.jsx`). (b) **Excel corruption fix** (`fill.js`): root cause — ExcelJS `writeFile()` calls `fs.createWriteStream()` which truncates to 0 bytes instantly; any failure after truncation = data loss. Fix: `safeWriteExcel()` wrapper writes to temp file → validates > 500 bytes → atomic rename; auto-restores from backup if original destroyed. File restored from 300KB backup (was 0 bytes). 53/53 tests. | `engine/workspaces.js`, `engine/config.js`, `engine/jobs.js`, `engine/workflows.js`, `engine/watchers.js`, `engine/templates.js`, `engine/index.js`, `api/server.js`, `web/api.js`, `web/Layout.jsx`, `web/Workspaces.jsx`, `web/App.jsx`, `web/styles.css`, `excel/fill.js` | this commit |
 | 2026-08-26 | **Part 4 item 2 — versioned REST API (v0.7.1)**: every route now served at both `/api/X` (legacy) and `/api/v1/X` (stable) via a single dual-registration helper (60 routes, zero duplication); self-describing `GET /api/v1` index + `GET /api/v1/openapi.json`; `server.js` import made side-effect-free (`start()` guards recover + watcher boot + listen) so the API embeds/tests like the engine; `docs/API_V1.md`; 6 API smoke tests on an ephemeral port; root test glob covers `apps/*/test`. 47/47 tests total. | `apps/api/src/server.js`, `apps/api/test/api.test.js`, `package.json`, `docs/API_V1.md`, README | this commit |
 | 2026-08-26 | **Part 4 item 1 — embeddable engine core (v0.7)**: `packages/engine/src/contract.js` — stable input-parameter-driven boundary for `runPipeline({ job, stages, env, emitter, signal })` with `validateRunInput` (fails loudly with `ContractError` before any stage/event) + pinned `ENGINE_CONTRACT_VERSION`, canonical `STAGE_NAMES`, and a frozen `ENGINE_EVENTS` catalog in `events.js`; documented event schema in `docs/ENGINE_API.md`; hermetic embeddability tests `test/embed.test.js` (plain-object call → csv-read+clean run → ordered events asserted; violations reject pre-stage). 41/41 tests. | `engine/contract.js`, `events.js`, `orchestrator.js`, `index.js`, `test/embed.test.js`, `docs/ENGINE_API.md` | this commit |
 | 2026-08-26 | **Repo relocation**: TerraFlow Engine core moved into `New folder (2)/` — committed as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked. Sibling products (`TerraFlow Matching system`, `TerraFlow Dashboard`, `TerraFlow AMS`, `TerraFlow-Desktop`) live next to the core folder. All run commands now execute from `New folder (2)/`. | repo layout, `.gitignore` | `976f9f5` |
@@ -303,10 +304,10 @@ The engine becomes a real workflow engine: Job model, safe execution
   registry (`listPlugins`/`resolvePlugin`/`createBuiltinPlugins`) and `GET /api/plugins`.
   Committed and tagged.
 - **Next:** Parts 1–3 are complete (v0.4 → v0.6, commits through `1e848ef`).
-  **Part 4 is underway**: embeddable engine core (v0.7.0) and the versioned
-  REST API (v0.7.1) shipped today. Next up: workspaces, plugin
-  registry/discovery, local-first account scaffold, migrations tooling,
-  full-stack Docker Compose.
+  **Part 4 is underway**: embeddable engine core (v0.7.0), versioned
+  REST API (v0.7.1), and workspaces (v0.7.2) shipped. Excel corruption
+  bug fixed (safeWriteExcel wrapper). Next up: plugin registry/discovery,
+  local-first account scaffold, migrations tooling, full-stack Docker Compose.
 
 ## 4. Not started / next up (backlog order)
 

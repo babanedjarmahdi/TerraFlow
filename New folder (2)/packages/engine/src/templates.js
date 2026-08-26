@@ -1,29 +1,27 @@
 import fs from 'fs';
 import path from 'path';
-import { TEMPLATES_DIR } from './config.js';
+import { TEMPLATES_DIR, workspaceTemplatesDir } from './config.js';
 import { inspectExcel } from '@terraflow/excel';
 
-// Persisted registry of destination workbooks (the files the fill stage writes
-// into). Each upload of the same template name becomes a new version; the file
-// bytes live in output/templates/<id>/v<N>/ and the metadata in index.json.
-// JSON stores here must only be written via Node (PowerShell Set-Content writes
-// a BOM that breaks JSON.parse — see docs/OPERATIONS.md).
+const INDEX_FILE = (wsId) => path.join(wsId ? workspaceTemplatesDir(wsId) : TEMPLATES_DIR, 'index.json');
+const templatesDir = (wsId) => wsId ? workspaceTemplatesDir(wsId) : TEMPLATES_DIR;
 
-const INDEX_FILE = path.join(TEMPLATES_DIR, 'index.json');
-
-function readIndex() {
-  if (!fs.existsSync(INDEX_FILE)) return { nextId: 1, templates: [] };
+function readIndex(wsId) {
+  const file = INDEX_FILE(wsId);
+  if (!fs.existsSync(file)) return { nextId: 1, templates: [] };
   try {
-    return JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8'));
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return { nextId: 1, templates: [] };
   }
 }
 
-function writeIndex(index) {
-  fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
-  fs.writeFileSync(`${INDEX_FILE}.tmp`, JSON.stringify(index, null, 2), 'utf8');
-  fs.renameSync(`${INDEX_FILE}.tmp`, INDEX_FILE);
+function writeIndex(index, wsId) {
+  const dir = templatesDir(wsId);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = INDEX_FILE(wsId);
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(index, null, 2), 'utf8');
+  fs.renameSync(`${file}.tmp`, file);
 }
 
 function publicVersion(v) {
@@ -41,22 +39,20 @@ function publicTemplate(t) {
   };
 }
 
-export function listTemplates() {
-  return readIndex().templates.map(publicTemplate);
+export function listTemplates(wsId) {
+  return readIndex(wsId).templates.map(publicTemplate);
 }
 
-export function getTemplate(id) {
-  const t = readIndex().templates.find((x) => x.id === id) || null;
+export function getTemplate(id, wsId) {
+  const t = readIndex(wsId).templates.find((x) => x.id === id) || null;
   return t ? publicTemplate(t) : null;
 }
 
-// Copies the staged upload into the store as a new version and inspects it
-// (sheets, start row, headers). Throws on invalid input; flags unreadable files.
-export async function registerTemplate({ name, filePath }) {
+export async function registerTemplate({ name, filePath, workspaceId } = {}) {
   if (!name || !filePath) throw new Error('name and filePath are required');
   if (!fs.existsSync(filePath)) throw new Error(`Uploaded file not found: ${filePath}`);
 
-  const idx = readIndex();
+  const idx = readIndex(workspaceId);
   let t = idx.templates.find((x) => x.name === name);
   if (!t) {
     t = {
@@ -71,7 +67,7 @@ export async function registerTemplate({ name, filePath }) {
   }
 
   const version = t.versions.length + 1;
-  const dir = path.join(TEMPLATES_DIR, t.id, `v${version}`);
+  const dir = path.join(templatesDir(workspaceId), t.id, `v${version}`);
   fs.mkdirSync(dir, { recursive: true });
   const base = path.basename(filePath);
   const dest = path.join(dir, base);
@@ -96,14 +92,12 @@ export async function registerTemplate({ name, filePath }) {
     activeVersion: version,
   };
   t.updatedAt = new Date().toISOString();
-  writeIndex(idx);
+  writeIndex(idx, workspaceId);
   return publicTemplate(t);
 }
 
-// Updates template metadata. Re-inspects the active workbook when `sheet` is
-// provided (fresh start row + headers); `mapping` is stored verbatim.
-export async function updateTemplate(id, patch = {}) {
-  const idx = readIndex();
+export async function updateTemplate(id, patch = {}, wsId) {
+  const idx = readIndex(wsId);
   const t = idx.templates.find((x) => x.id === id);
   if (!t) throw new Error(`Template not found: ${id}`);
   if (!t.versions.length) throw new Error(`Template has no versions: ${id}`);
@@ -122,40 +116,38 @@ export async function updateTemplate(id, patch = {}) {
       cfg.startRow = inspection.sheet.startRow;
       cfg.headers = inspection.headers;
     } catch {
-      // keep existing config for unreadable files
+      // keep existing config
     }
   }
 
   t.config = cfg;
   t.updatedAt = new Date().toISOString();
-  writeIndex(idx);
+  writeIndex(idx, wsId);
   return publicTemplate(t);
 }
 
-export function deleteTemplate(id) {
-  const idx = readIndex();
+export function deleteTemplate(id, wsId) {
+  const idx = readIndex(wsId);
   const i = idx.templates.findIndex((x) => x.id === id);
   if (i === -1) throw new Error(`Template not found: ${id}`);
   const [t] = idx.templates.splice(i, 1);
   try {
-    fs.rmSync(path.join(TEMPLATES_DIR, t.id), { recursive: true, force: true });
-  } catch { /* best-effort cleanup */ }
-  writeIndex(idx);
+    fs.rmSync(path.join(templatesDir(wsId), t.id), { recursive: true, force: true });
+  } catch { /* best-effort */ }
+  writeIndex(idx, wsId);
   return { ok: true, id };
 }
 
-// Absolute path of a stored version's workbook (for download / inspect / map).
-export function templateVersionPath(id, version) {
-  const t = readIndex().templates.find((x) => x.id === id);
+export function templateVersionPath(id, version, wsId) {
+  const t = readIndex(wsId).templates.find((x) => x.id === id);
   if (!t) throw new Error(`Template not found: ${id}`);
   const v = t.versions.find((x) => x.version === Number(version));
   if (!v) throw new Error(`Version ${version} not found`);
   return v.file;
 }
 
-// Path of the active (latest) version's workbook.
-export function activeTemplatePath(id) {
-  const t = readIndex().templates.find((x) => x.id === id);
+export function activeTemplatePath(id, wsId) {
+  const t = readIndex(wsId).templates.find((x) => x.id === id);
   if (!t) throw new Error(`Template not found: ${id}`);
   const active = t.versions.find((v) => v.version === (t.config?.activeVersion || t.versions[t.versions.length - 1].version)) || t.versions[t.versions.length - 1];
   if (!active) throw new Error(`Template has no versions: ${id}`);

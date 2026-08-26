@@ -143,6 +143,25 @@ export const importWorkflow = (body) => api('/api/workflows/import', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
+// ---- Workspaces -----------------------------------------------------------
+export const getWorkspaces = () => api('/api/workspaces');
+export const getActiveWorkspace = () => api('/api/workspaces/active');
+export const createWorkspace = (body) => api('/api/workspaces', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+export const updateWorkspace = (id, body) => api(`/api/workspaces/${id}`, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+export const deleteWorkspace = (id) => api(`/api/workspaces/${id}`, { method: 'DELETE' });
+export const switchWorkspace = (id) => api('/api/workspaces/switch', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
+});
+export const getWorkspaceStats = (id) => api(`/api/workspaces/${id}/stats`);
+export const backupWorkspace = (id) => api(`/api/workspaces/${id}/backup`, { method: 'POST' });
+export const restoreWorkspace = (body) => api('/api/workspaces/restore', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+
 export async function startPipeline(stages) {
   const res = await fetch(`${API_BASE}/api/pipeline`, {
     method: 'POST',

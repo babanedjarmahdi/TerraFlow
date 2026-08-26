@@ -1,37 +1,51 @@
 import fs from 'fs';
 import path from 'path';
-import { JOBS_DIR } from './config.js';
+import { JOBS_DIR, workspaceJobsDir } from './config.js';
 
-const WORKFLOWS_FILE = () => path.join(JOBS_DIR, 'workflows.json');
+const stores = {};
 
-let store = null;
+function workflowsDir(wsId) { return wsId ? workspaceJobsDir(wsId) : JOBS_DIR; }
+function workflowsFile(wsId) { return path.join(workflowsDir(wsId), 'workflows.json'); }
 
-function load() {
-  if (store) return store;
-  store = { nextId: 1, workflows: [] };
+function load(wsId) {
+  const key = wsId || '__default__';
+  if (stores[key]) return stores[key];
+  const s = { nextId: 1, workflows: [] };
   try {
-    if (fs.existsSync(WORKFLOWS_FILE())) {
-      store = JSON.parse(fs.readFileSync(WORKFLOWS_FILE(), 'utf8'));
+    if (fs.existsSync(workflowsFile(wsId))) {
+      const raw = JSON.parse(fs.readFileSync(workflowsFile(wsId), 'utf8'));
+      s.nextId = raw.nextId || 1;
+      s.workflows = raw.workflows || [];
     }
   } catch {
-    store = { nextId: 1, workflows: [] };
+    // keep empty
   }
-  return store;
+  stores[key] = s;
+  return s;
 }
 
-function persist() {
-  fs.mkdirSync(JOBS_DIR, { recursive: true });
-  fs.writeFileSync(WORKFLOWS_FILE(), JSON.stringify(store, null, 2), 'utf8');
+function persist(wsId) {
+  const key = wsId || '__default__';
+  const s = stores[key];
+  if (!s) return;
+  const dir = workflowsDir(wsId);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(workflowsFile(wsId), JSON.stringify(s, null, 2), 'utf8');
+}
+
+export function invalidateWorkflowsStore(wsId) {
+  delete stores[wsId || '__default__'];
 }
 
 const DEFAULT_STEPS = ['extract', 'ai', 'db'];
 
-export function createWorkflow({ name, steps = DEFAULT_STEPS, destination = null, autoApply = false, workflowType = 'basic', input = null, templateId = null, ai = null } = {}) {
-  const s = load();
+export function createWorkflow({ name, steps = DEFAULT_STEPS, destination = null, autoApply = false, workflowType = 'basic', input = null, templateId = null, ai = null, workspaceId = null } = {}) {
+  const s = load(workspaceId);
   const id = s.nextId++;
   const now = new Date().toISOString();
   const workflow = {
     id,
+    workspaceId: workspaceId || 'default',
     name: name || `Workflow ${id}`,
     workflowType,
     steps: Array.isArray(steps) && steps.length ? steps : DEFAULT_STEPS,
@@ -48,22 +62,22 @@ export function createWorkflow({ name, steps = DEFAULT_STEPS, destination = null
     updatedAt: now,
   };
   s.workflows.push(workflow);
-  persist();
+  persist(workspaceId);
   return workflow;
 }
 
-export function getWorkflow(id) {
-  const s = load();
+export function getWorkflow(id, workspaceId) {
+  const s = load(workspaceId);
   return s.workflows.find((w) => w.id === Number(id)) || null;
 }
 
-export function listWorkflows() {
-  const s = load();
+export function listWorkflows(workspaceId) {
+  const s = load(workspaceId);
   return [...s.workflows].reverse();
 }
 
-export function updateWorkflow(id, patch) {
-  const s = load();
+export function updateWorkflow(id, patch, workspaceId) {
+  const s = load(workspaceId);
   const w = s.workflows.find((x) => x.id === Number(id));
   if (!w) return null;
   if (patch.name !== undefined) w.name = patch.name;
@@ -74,21 +88,21 @@ export function updateWorkflow(id, patch) {
   if (patch.ai !== undefined) w.ai = patch.ai;
   if (patch.autoApply !== undefined) w.autoApply = !!patch.autoApply;
   w.updatedAt = new Date().toISOString();
-  persist();
+  persist(workspaceId);
   return w;
 }
 
-export function deleteWorkflow(id) {
-  const s = load();
+export function deleteWorkflow(id, workspaceId) {
+  const s = load(workspaceId);
   const before = s.workflows.length;
   s.workflows = s.workflows.filter((w) => w.id !== Number(id));
   if (s.workflows.length === before) return false;
-  persist();
+  persist(workspaceId);
   return true;
 }
 
-export function markWorkflowRun(id, jobId, status) {
-  const s = load();
+export function markWorkflowRun(id, jobId, status, workspaceId) {
+  const s = load(workspaceId);
   const w = s.workflows.find((x) => x.id === Number(id));
   if (!w) return null;
   w.runs += 1;
@@ -96,13 +110,12 @@ export function markWorkflowRun(id, jobId, status) {
   w.lastJobId = jobId;
   w.lastStatus = status;
   w.updatedAt = w.lastRunAt;
-  persist();
+  persist(workspaceId);
   return w;
 }
 
-// Portable definition (no id / run counters) — used for duplicate + export.
-export function exportWorkflow(id) {
-  const w = getWorkflow(id);
+export function exportWorkflow(id, workspaceId) {
+  const w = getWorkflow(id, workspaceId);
   if (!w) return null;
   return {
     name: w.name,
@@ -117,10 +130,10 @@ export function exportWorkflow(id) {
   };
 }
 
-export function duplicateWorkflow(id) {
-  const w = getWorkflow(id);
+export function duplicateWorkflow(id, workspaceId) {
+  const w = getWorkflow(id, workspaceId);
   if (!w) return null;
-  const { name, workflowType, steps, input, templateId, ai, destination, autoApply } = exportWorkflow(id);
+  const { name, workflowType, steps, input, templateId, ai, destination, autoApply } = exportWorkflow(id, workspaceId);
   return createWorkflow({
     name: `${name} (copy)`,
     workflowType,
@@ -130,11 +143,11 @@ export function duplicateWorkflow(id) {
     ai,
     destination,
     autoApply,
+    workspaceId,
   });
 }
 
-// Restore a definition produced by exportWorkflow (or compatible JSON).
-export function importWorkflow(obj = {}) {
+export function importWorkflow(obj = {}, workspaceId) {
   if (!obj || typeof obj !== 'object') throw new Error('Invalid workflow JSON');
   return createWorkflow({
     name: obj.name,
@@ -145,5 +158,6 @@ export function importWorkflow(obj = {}) {
     ai: obj.ai,
     destination: obj.destination,
     autoApply: !!obj.autoApply,
+    workspaceId,
   });
 }

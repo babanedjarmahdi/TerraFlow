@@ -27,6 +27,7 @@
 | v0.6.2 | `976f9f5` | 2026-08-26 | Core relocated into `New folder (2)/` as a pure move (103 renames, history preserved); `.gitignore` negation order fixed so `.env.example` stays tracked |
 | v0.7.0 | `fa63f20` | 2026-08-26 | **Part 4 starts — embeddable engine core**: `engine/contract.js` (`validateRunInput`, `ContractError`, `ENGINE_CONTRACT_VERSION=1`, `STAGE_NAMES`) wired into `runPipeline`; frozen `ENGINE_EVENTS` catalog; event schema documented in `docs/ENGINE_API.md`; hermetic embeddability tests; 41/41 tests pass |
 | v0.7.1 | (this commit) | 2026-08-26 | **Versioned REST API**: dual-prefix serving (`/api/X` ≡ `/api/v1/X`, same handlers, 60 routes), self-describing `GET /api/v1` index + OpenAPI dump, side-effect-free `server.js` import with guarded `start()` boot, `docs/API_V1.md`, 6 API smoke tests; 47/47 tests total |
+| v0.7.2 | (this commit) | 2026-08-26 | **Workspaces + Excel corruption fix**: (a) `engine/workspaces.js` — workspace store with CRUD, backup (tar.gz/zip), restore, active workspace tracking; workspace-aware stores (jobs, workflows, watchers, templates) — new workspaces get `output/workspaces/<id>/` dirs, default workspace uses flat `output/`; API routes `GET/POST/PUT/DELETE /api/workspaces`, `POST /api/workspaces/switch`, `POST /api/workspaces/:id/backup`, `POST /api/workspaces/restore`; workspace switcher dropdown in sidebar + full Workspaces management page. (b) **Excel corruption fix**: `fill.js` `safeWriteExcel()` wrapper — writes to a temp file first, validates size > 500 bytes, then atomic rename; auto-restores from backup if original was destroyed; all 3 `writeFile` call sites protected. File restored from backup (was 0 bytes). 53/53 tests pass |
 
 ## How to roll back
 
@@ -35,4 +36,4 @@ git fetch origin
 git checkout v0.5.9      # e.g. roll back to the plugin contracts build
 ```
 
-The next completed plan task will be tagged **v0.7.2** (Part 4 continues: workspaces or plugin registry/discovery).
+The next completed plan task will be tagged **v0.7.3** (Part 4 continues: plugin system / registry + discovery, local-first account scaffold, migrations tooling).

@@ -1,37 +1,50 @@
 import fs from 'fs';
 import path from 'path';
-import { JOBS_DIR } from './config.js';
+import { JOBS_DIR, workspaceJobsDir } from './config.js';
 
-let store = null;
+const stores = {};
 
-function jobsFile() {
-  return path.join(JOBS_DIR, 'jobs.json');
-}
+function jobsDir(wsId) { return wsId ? workspaceJobsDir(wsId) : JOBS_DIR; }
+function jobsFile(wsId) { return path.join(jobsDir(wsId), 'jobs.json'); }
 
-function load() {
-  if (store) return store;
-  store = { nextId: 1, jobs: [] };
+function load(wsId) {
+  const key = wsId || '__default__';
+  if (stores[key]) return stores[key];
+  const s = { nextId: 1, jobs: [] };
   try {
-    if (fs.existsSync(jobsFile())) {
-      store = JSON.parse(fs.readFileSync(jobsFile(), 'utf8'));
+    if (fs.existsSync(jobsFile(wsId))) {
+      const raw = JSON.parse(fs.readFileSync(jobsFile(wsId), 'utf8'));
+      s.nextId = raw.nextId || 1;
+      s.jobs = raw.jobs || [];
     }
   } catch {
-    store = { nextId: 1, jobs: [] };
+    // keep empty
   }
-  return store;
+  stores[key] = s;
+  return s;
 }
 
-function persist() {
-  fs.mkdirSync(JOBS_DIR, { recursive: true });
-  fs.writeFileSync(jobsFile(), JSON.stringify(store, null, 2), 'utf8');
+function persist(wsId) {
+  const key = wsId || '__default__';
+  const s = stores[key];
+  if (!s) return;
+  const dir = jobsDir(wsId);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(jobsFile(wsId), JSON.stringify(s, null, 2), 'utf8');
 }
 
-export function createJob({ workflowType = 'kmz-ai-excel', input = null, destination = null, steps = ['extract', 'ai', 'draft'], autoApply = false, workflowId = null, watcherId = null, ai = null }) {
-  const s = load();
+// Invalidate cache (used by workspace restore/migration).
+export function invalidateJobsStore(wsId) {
+  delete stores[wsId || '__default__'];
+}
+
+export function createJob({ workflowType = 'kmz-ai-excel', input = null, destination = null, steps = ['extract', 'ai', 'draft'], autoApply = false, workflowId = null, watcherId = null, ai = null, workspaceId = null } = {}) {
+  const s = load(workspaceId);
   const id = s.nextId++;
   const now = new Date().toISOString();
   const job = {
     id,
+    workspaceId: workspaceId || 'default',
     workflowId,
     watcherId,
     workflowType,
@@ -59,33 +72,33 @@ export function createJob({ workflowType = 'kmz-ai-excel', input = null, destina
     createdAt: now,
   };
   s.jobs.push(job);
-  persist();
+  persist(workspaceId);
   return job;
 }
 
-export function updateJob(id, patch) {
-  const s = load();
+export function updateJob(id, patch, workspaceId) {
+  const s = load(workspaceId);
   const job = s.jobs.find((j) => j.id === id);
   if (!job) return null;
   Object.assign(job, patch);
-  persist();
+  persist(workspaceId);
   return job;
 }
 
-export function getJob(id) {
-  const s = load();
+export function getJob(id, workspaceId) {
+  const s = load(workspaceId);
   const num = Number(id);
   return s.jobs.find((j) => j.id === num) || null;
 }
 
-export function listJobs(limit = 50) {
-  const s = load();
+export function listJobs(limit = 50, workspaceId) {
+  const s = load(workspaceId);
   return s.jobs.slice(-limit).reverse();
 }
 
-export function pushJobLog(jobId, { level, message }) {
-  const job = getJob(jobId);
+export function pushJobLog(jobId, { level, message }, workspaceId) {
+  const job = getJob(jobId, workspaceId);
   if (!job) return;
   job.log = [...job.log.slice(-399), { level, message, ts: new Date().toISOString() }];
-  persist();
+  persist(workspaceId);
 }

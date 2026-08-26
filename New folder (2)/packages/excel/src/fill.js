@@ -1,10 +1,44 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import ExcelJS from 'exceljs';
 import { SHEET_NAME } from './mapping.js';
 import { computeCopyRows, computeInPlaceRows, computeInPlaceSyncRows, excelDateSerial, findStartRow } from './rows.js';
 
 export { excelDateSerial, findStartRow };
+
+// ---- Safe Excel write (prevents 0-byte corruption) ------------------------
+// ExcelJS.writeFile() calls fs.createWriteStream() which TRUNCATES the target
+// to 0 bytes the instant the stream opens. If anything fails after that point
+// (Excel lock, process kill, I/O error), the file is left at 0 bytes.
+// This wrapper writes to a temp file first, validates it, then replaces the
+// original — so the original is never truncated unless the new content is valid.
+async function safeWriteExcel(workbook, targetPath, { backupPath } = {}) {
+  const dir = path.dirname(targetPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(dir, `.~tf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.xlsx`);
+  try {
+    await workbook.xlsx.writeFile(tmpPath);
+    // Sanity check: a valid .xlsx is a ZIP and should be > 1KB even for an empty sheet
+    const stat = fs.statSync(tmpPath);
+    if (stat.size < 500) {
+      throw new Error(`Written file suspiciously small (${stat.size} bytes) — aborting to protect the original`);
+    }
+    // Atomically replace the original (rename is atomic on the same filesystem)
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    // Clean up the temp file on failure
+    try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+    // Auto-restore from backup if the original was destroyed (0 bytes)
+    const originalExists = fs.existsSync(targetPath);
+    const originalSize = originalExists ? fs.statSync(targetPath).size : 0;
+    if (backupPath && fs.existsSync(backupPath) && (!originalExists || originalSize === 0)) {
+      fs.copyFileSync(backupPath, targetPath);
+      console.error(`[RECOVERY] Restored ${path.basename(targetPath)} from backup ${path.basename(backupPath)}`);
+    }
+    throw err;
+  }
+}
 
 // exceljs consolidates consecutive identical formulas into shared-formula ranges
 // (a master cell + clones). Clearing a master without fixing its clones makes
@@ -97,7 +131,7 @@ export async function fillCopy({ templatePath, outputPath, records, autoCreate }
   const createdHeaders = ensureHeaders(ws, autoCreate);
   const computed = computeCopyRows(ws, records);
   writeRows(ws, computed);
-  await workbook.xlsx.writeFile(outputPath);
+  await safeWriteExcel(workbook, outputPath);
   return { outputPath, rows: records.length, startRow: computed.startRow, lastRow: computed.lastRow, createdHeaders };
 }
 
@@ -111,7 +145,7 @@ export async function fillInPlace({ originalPath, records, backupDir, autoCreate
   const createdHeaders = ensureHeaders(ws, autoCreate);
   const computed = computeInPlaceRows(ws, records);
   writeRows(ws, computed);
-  await workbook.xlsx.writeFile(originalPath);
+  await safeWriteExcel(workbook, originalPath, { backupPath: backup });
   return { outputPath: originalPath, backup, rows: records.length, startRow: computed.startRow, lastRow: computed.lastRow, createdHeaders };
 }
 
@@ -154,10 +188,9 @@ export async function fillInPlaceSync({ originalPath, records, backupDir, autoCr
   writeSyncRows(ws, computed.rows);
   // Preserve the sheet views (RTL direction, panes, freeze) exactly as read in.
   if (viewsBefore) ws.views = viewsBefore;
-  // Write IN PLACE to the same path. Never rename/replace the original file —
-  // a rename changes the file's identity (breaks OneDrive/Excel locks and can
-  // EPERM). ExcelJS streams to the existing file so the path stays put.
-  await workbook.xlsx.writeFile(originalPath);
+  // Write via safe wrapper: temp file → validate → atomic rename.
+  // Never truncates the original unless the new content is valid.
+  await safeWriteExcel(workbook, originalPath, { backupPath: backup });
   if (statePath) {
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
     fs.writeFileSync(statePath, JSON.stringify(computed.state, null, 2), 'utf8');

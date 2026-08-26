@@ -1,36 +1,50 @@
 import fs from 'fs';
 import path from 'path';
-import { JOBS_DIR } from './config.js';
+import { JOBS_DIR, workspaceJobsDir } from './config.js';
 
-const WATCHERS_FILE = () => path.join(JOBS_DIR, 'watchers.json');
+const stores = {};
 const HISTORY_CAP = 20;
 
-let store = null;
+function watchersDir(wsId) { return wsId ? workspaceJobsDir(wsId) : JOBS_DIR; }
+function watchersFile(wsId) { return path.join(watchersDir(wsId), 'watchers.json'); }
 
-function load() {
-  if (store) return store;
-  store = { nextId: 1, watchers: [] };
+function load(wsId) {
+  const key = wsId || '__default__';
+  if (stores[key]) return stores[key];
+  const s = { nextId: 1, watchers: [] };
   try {
-    if (fs.existsSync(WATCHERS_FILE())) {
-      store = JSON.parse(fs.readFileSync(WATCHERS_FILE(), 'utf8'));
+    if (fs.existsSync(watchersFile(wsId))) {
+      const raw = JSON.parse(fs.readFileSync(watchersFile(wsId), 'utf8'));
+      s.nextId = raw.nextId || 1;
+      s.watchers = raw.watchers || [];
     }
   } catch {
-    store = { nextId: 1, watchers: [] };
+    // keep empty
   }
-  return store;
+  stores[key] = s;
+  return s;
 }
 
-function persist() {
-  fs.mkdirSync(JOBS_DIR, { recursive: true });
-  fs.writeFileSync(WATCHERS_FILE(), JSON.stringify(store, null, 2), 'utf8');
+function persist(wsId) {
+  const key = wsId || '__default__';
+  const s = stores[key];
+  if (!s) return;
+  const dir = watchersDir(wsId);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(watchersFile(wsId), JSON.stringify(s, null, 2), 'utf8');
 }
 
-export function createWatcher({ name = null, type = 'folder', path: watchPath = null, debounceMs = 1500, runOnStartup = false, autoApply = true, steps = null, templateId = null, targetPath = null, mode = 'copy', ai = null } = {}) {
-  const s = load();
+export function invalidateWatchersStore(wsId) {
+  delete stores[wsId || '__default__'];
+}
+
+export function createWatcher({ name = null, type = 'folder', path: watchPath = null, debounceMs = 1500, runOnStartup = false, autoApply = true, steps = null, templateId = null, targetPath = null, mode = 'copy', ai = null, workspaceId = null } = {}) {
+  const s = load(workspaceId);
   const id = s.nextId++;
   const now = new Date().toISOString();
   const watcher = {
     id,
+    workspaceId: workspaceId || 'default',
     name: name || `Watcher ${id}`,
     type: type === 'file' ? 'file' : 'folder',
     path: watchPath || null,
@@ -47,22 +61,22 @@ export function createWatcher({ name = null, type = 'folder', path: watchPath = 
     updatedAt: now,
   };
   s.watchers.push(watcher);
-  persist();
+  persist(workspaceId);
   return watcher;
 }
 
-export function getWatcher(id) {
-  const s = load();
+export function getWatcher(id, workspaceId) {
+  const s = load(workspaceId);
   return s.watchers.find((w) => w.id === Number(id)) || null;
 }
 
-export function listWatchers() {
-  const s = load();
+export function listWatchers(workspaceId) {
+  const s = load(workspaceId);
   return [...s.watchers].reverse();
 }
 
-export function updateWatcher(id, patch) {
-  const s = load();
+export function updateWatcher(id, patch, workspaceId) {
+  const s = load(workspaceId);
   const w = s.watchers.find((x) => x.id === Number(id));
   if (!w) return null;
   if (patch.name !== undefined) w.name = patch.name;
@@ -77,31 +91,31 @@ export function updateWatcher(id, patch) {
   if (patch.mode !== undefined) w.mode = patch.mode === 'original' ? 'original' : 'copy';
   if (patch.ai !== undefined) w.ai = patch.ai;
   w.updatedAt = new Date().toISOString();
-  persist();
+  persist(workspaceId);
   return w;
 }
 
-export function deleteWatcher(id) {
-  const s = load();
+export function deleteWatcher(id, workspaceId) {
+  const s = load(workspaceId);
   const before = s.watchers.length;
   s.watchers = s.watchers.filter((w) => w.id !== Number(id));
   if (s.watchers.length === before) return false;
-  persist();
+  persist(workspaceId);
   return true;
 }
 
-export function clearWatcherHistory(id) {
-  const s = load();
+export function clearWatcherHistory(id, workspaceId) {
+  const s = load(workspaceId);
   const w = s.watchers.find((x) => x.id === Number(id));
   if (!w) return false;
   w.history = [];
   w.updatedAt = new Date().toISOString();
-  persist();
+  persist(workspaceId);
   return true;
 }
 
-export function pushWatcherHistory(id, entry) {
-  const s = load();
+export function pushWatcherHistory(id, entry, workspaceId) {
+  const s = load(workspaceId);
   const w = s.watchers.find((x) => x.id === Number(id));
   if (!w) return null;
   w.history.push({
@@ -115,6 +129,6 @@ export function pushWatcherHistory(id, entry) {
   });
   if (w.history.length > HISTORY_CAP) w.history = w.history.slice(-HISTORY_CAP);
   w.updatedAt = new Date().toISOString();
-  persist();
+  persist(workspaceId);
   return w;
 }

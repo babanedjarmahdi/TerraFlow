@@ -20,6 +20,36 @@ export const SETTINGS_DIR = path.join(ROOT, 'output', 'settings');
 export const AI_SETTINGS_FILE = path.join(SETTINGS_DIR, 'ai.json');
 export const AI_USAGE_FILE = path.join(SETTINGS_DIR, 'ai-usage.json');
 export const TEMPLATES_DIR = path.join(ROOT, 'output', 'templates');
+export const WORKSPACES_DIR = path.join(ROOT, 'output', 'workspaces');
+
+// ---- Workspace-aware path resolvers ----------------------------------------
+// Default workspace (id = 'default' or undefined) uses the flat output/ tree.
+// New workspaces live under output/workspaces/<id>/output/.
+export function workspaceBaseDir(id) {
+  if (!id || id === 'default') return ROOT;
+  return path.join(WORKSPACES_DIR, id);
+}
+export function workspaceOutputDir(id) {
+  return path.join(workspaceBaseDir(id), 'output');
+}
+export function workspaceJobsDir(id) {
+  return path.join(workspaceOutputDir(id), 'jobs');
+}
+export function workspaceTemplatesDir(id) {
+  return path.join(workspaceOutputDir(id), 'templates');
+}
+export function workspaceSettingsDir(id) {
+  return path.join(workspaceOutputDir(id), 'settings');
+}
+export function workspaceMappingsDir(id) {
+  return path.join(workspaceOutputDir(id), 'mappings');
+}
+export function workspaceAiSettingsFile(id) {
+  return path.join(workspaceSettingsDir(id), 'ai.json');
+}
+export function workspaceAiUsageFile(id) {
+  return path.join(workspaceSettingsDir(id), 'ai-usage.json');
+}
 
 // Env-configurable paths. Defaults replicate the original scripts.
 export function loadConfig(env = process.env) {

@@ -16,6 +16,9 @@ import {
   listTemplates, getTemplate, registerTemplate, updateTemplate, deleteTemplate,
   templateVersionPath, activeTemplatePath,
   listPlugins, PLUGIN_TYPES, ENGINE_CONTRACT_VERSION,
+  createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteWorkspace,
+  setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace,
+  restoreWorkspace, workspaceStats, isDefaultWorkspace,
 } from '@terraflow/engine';
 import { testAiConnection, GROQ_FREE_MODELS } from '@terraflow/ai';
 import { inspectExcel, buildMapping, previewSheet, saveMappingProfile } from '@terraflow/excel';
@@ -872,6 +875,81 @@ route.get('/api/properties', async (req, res) => {
     res.status(500).json({ error: String(e.message || e) });
   } finally {
     await client.end().catch(() => {});
+  }
+});
+
+// ---- Workspaces -----------------------------------------------------------
+route.get('/api/workspaces', (req, res) => {
+  const workspaces = listWorkspaces();
+  const active = getActiveWorkspaceId();
+  res.json({ workspaces, active, activeWorkspace: getActiveWorkspace() });
+});
+
+route.get('/api/workspaces/active', (req, res) => {
+  res.json(getActiveWorkspace());
+});
+
+route.post('/api/workspaces', (req, res) => {
+  const { name, description } = req.body || {};
+  try {
+    const ws = createWorkspace({ name, description });
+    res.status(201).json(ws);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.put('/api/workspaces/:id', (req, res) => {
+  try {
+    const ws = updateWorkspace(req.params.id, req.body || {});
+    res.json(ws);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.delete('/api/workspaces/:id', (req, res) => {
+  try {
+    res.json(deleteWorkspace(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.post('/api/workspaces/switch', (req, res) => {
+  const { id } = req.body || {};
+  try {
+    setActiveWorkspaceId(id);
+    res.json({ active: id, workspace: getActiveWorkspace() });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.get('/api/workspaces/:id/stats', (req, res) => {
+  try {
+    res.json(workspaceStats(req.params.id));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.post('/api/workspaces/:id/backup', (req, res) => {
+  try {
+    const result = backupWorkspace(req.params.id);
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+route.post('/api/workspaces/restore', (req, res) => {
+  const { archivePath, name } = req.body || {};
+  try {
+    const ws = restoreWorkspace(archivePath, { name });
+    res.status(201).json(ws);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
   }
 });
 

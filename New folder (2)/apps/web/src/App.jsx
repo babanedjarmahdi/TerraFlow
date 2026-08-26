@@ -15,6 +15,7 @@ import { WATCHER_ENABLED } from './env';
 import Settings from './pages/Settings';
 import Logs from './pages/Logs';
 import About from './pages/About';
+import Workspaces from './pages/Workspaces';
 
 function ProGate({ mode, children }) {
   if (mode === 'pro') return children;
@@ -70,6 +71,7 @@ function Shell() {
           <Route path="/watchers" element={WATCHER_ENABLED ? <ProGate mode={mode}><Watchers /></ProGate> : <WatcherLanding />} />
           <Route path="/settings" element={<ProGate mode={mode}><Settings mode={mode} setMode={switchMode} /></ProGate>} />
           <Route path="/logs" element={<ProGate mode={mode}><Logs /></ProGate>} />
+          <Route path="/workspaces" element={<Workspaces />} />
           <Route path="/about" element={<About />} />
         </Routes>
       </div>
