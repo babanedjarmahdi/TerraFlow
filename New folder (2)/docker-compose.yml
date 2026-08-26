@@ -1,3 +1,5 @@
+name: crm_pro
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -20,3 +22,5 @@ services:
 
 volumes:
   terraflow_pgdata:
+    external: true
+    name: crm_pro_terraflow_pgdata
