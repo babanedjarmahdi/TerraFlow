@@ -1,8 +1,7 @@
 node_modules/
 output/
-.env
-!.env.example
 *.log
 dist/
 .vercel
 .env*
+!.env.example
