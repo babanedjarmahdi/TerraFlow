@@ -1,0 +1,73 @@
+{
+  "artifact_format": "tf.model.v1",
+  "model_id": "re-lr-v1",
+  "version": 2,
+  "algorithm": "logistic_regression",
+  "domain": "real-estate",
+  "feature_schema_version": 1,
+  "feature_schema_hash": "33cb8c7",
+  "feature_names": [
+    "re_type_match",
+    "re_loc_score",
+    "re_loc_exact_places",
+    "re_loc_excluded_hit",
+    "re_wants_central",
+    "re_prop_is_central",
+    "re_area_known",
+    "re_area_in_range",
+    "re_area_score",
+    "re_price_known",
+    "re_price_score",
+    "re_price_ratio",
+    "re_client_hot",
+    "re_src_engagement_log"
+  ],
+  "runtime": {
+    "kind": "js-linear",
+    "entry": null
+  },
+  "params": {
+    "weights": [
+      0.614070934059759,
+      0.8837295820351115,
+      0.13182228144324945,
+      -0.09640019504680726,
+      0.5738710150268478,
+      0.2097511386117895,
+      -0.5621583891102301,
+      0.057044768544128766,
+      0.7538235881192848,
+      -0.22702610429158715,
+      -0.624006154551565,
+      -0.24717994619278158,
+      0.3834842308877538,
+      0.0
+    ],
+    "bias": -0.7651856671810819,
+    "calibration": {
+      "a": 1.1334869474116716,
+      "b": 0.03422597857814924
+    }
+  },
+  "created_at": "2026-08-27T09:45:42Z",
+  "training": {
+    "dataset_window": "7.0d",
+    "events_used": 3204,
+    "rows": 3204,
+    "positives": 1580,
+    "metrics": {
+      "rows": 3204.0,
+      "train_rows": 2563.0,
+      "val_rows": 641.0,
+      "positives": 1580.0,
+      "positive_rate": 0.49313358302122345,
+      "val_auc": 0.6376084202319462,
+      "val_pr_auc": 0.6794245839080669,
+      "val_brier": 0.23442952756330698
+    }
+  },
+  "compatibility": {
+    "min_feature_schema_version": 1,
+    "max_feature_schema_version": 1
+  }
+}
