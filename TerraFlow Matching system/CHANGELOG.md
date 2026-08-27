@@ -2,6 +2,29 @@
 
 All notable changes. Format: Keep a Changelog; semver.
 
+## [0.6.0] — 2026-08-27
+
+### Added
+- **Feature-name provenance (contract C3)** — optional `feature_names` on `ServingMeta`,
+  stamped by the pipeline and mirrored in the Python training stack. Fresh exposure logs and
+  the published artifact now carry the 14 real feature names (`re_type_match`, `re_loc_score`,
+  …) instead of anonymous `f0..f13` (legacy rows keep an `f{i}` fallback).
+- **Real `exclude_places` constraint** on the real-estate domain — a property whose location
+  intersects the requested places is hard-excluded (counted in `excluded_by_constraints`),
+  surfaced in the domain descriptor and covered by `tests/constraints.test.ts`.
+
+### Changed
+- **ML model improved and activated: `re-lr-v1@2`** — retrained on a clean, honestly-labelled
+  interaction dataset (3204 rows, balanced positives) after reworking the traffic simulator to
+  emit a monotonic, learnable engagement signal (plus explicit low-quality rejections).
+  - Honest metrics: **val_auc 0.638**, **val_pr_auc 0.679**, val_brier 0.234 (vs `v1`'s
+    val_auc 0.554 / val_pr_auc 0.188).
+  - Registry: `re-lr-v1@2` active; `v1` preserved under `prev` (artifacts immutable).
+
+### Fixed
+- Training-data provenance: `ml/src/tfml/dataset.py` prefers `serving.feature_names` so the
+  learned model consumes and emits real, self-describing feature names end-to-end.
+
 ## [0.5.0] — 2026-08-24
 
 ### Changed
