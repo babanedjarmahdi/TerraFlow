@@ -17,8 +17,18 @@ acceptance) remains.
 # requirements: Node >= 22.18 (no build step, no TS compiler needed)
 npm install
 
-npm test          # 19 tests, incl. full-population golden parity vs legacy engine
-npm start         # boots on http://127.0.0.1:8791, auto-seeds from Excel on first run
+npm test          # engine tests (root) + UI tests (ui/)
+npm start         # unified Match Lab runner: backend on :8791 + UI on :5580
+```
+
+The Match Lab is **two genuinely separate products sharing one API contract** — the
+matching engine (backend, serves only `/api/*`) and the Match Lab UI (frontend, a
+standalone static app). The unified runner starts them together for convenience only;
+neither depends on the other. Run them independently with:
+
+```powershell
+npm run backend     # matching engine only — http://127.0.0.1:8791
+npm run ui          # Match Lab UI only     — http://127.0.0.1:5580
 ```
 
 Smoke test:
@@ -43,7 +53,7 @@ curl -X POST http://127.0.0.1:8791/api/match -H "Content-Type: application/json"
 ## Repo map
 
 ```
-server.ts                  boot: HTTP + static + auto-seed
+server.ts                  backend boot: HTTP + auto-seed (API only)
 src/contracts.ts           THE boundary: DomainAdapter, tf.model.v1, EventEnvelope types
 src/core/                  generic engine (no domain vocabulary — lint-enforced)
   pipeline.ts              match orchestration: constraints→retrieve→score→blend→log
@@ -58,8 +68,9 @@ ml/                        Python subsystem (M4) — trainer, exporter, conforma
 tests/                     architecture lint, golden parity, registry compat, engine
 data/                      collections/, events/events.jsonl, models/<id>/<ver>/
 docs/                      architecture, contracts, API, runbook, ML guide, ADRs
-public/                    static frontend (API-first, data.js fallback)
-ui/                        standalone domain-agnostic console (own server, own tests)
+scripts/start-all.mjs      unified dev/start runner (launches backend + UI together)
+public/                    legacy static console (decoupled from Match Lab UI)
+ui/                        Match Lab FRONTEND — standalone static app (own server, tests)
 legacy/                    verbatim reference implementation (never imported at runtime)
 ```
 

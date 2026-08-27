@@ -6,9 +6,13 @@
   "type": "module",
   "main": "server.ts",
   "scripts": {
-    "start": "node server.ts",
-    "dev": "node --watch server.ts",
+    "start": "node scripts/start-all.mjs",
+    "dev": "node scripts/start-all.mjs",
+    "backend": "node server.ts",
+    "backend:dev": "node --watch server.ts",
+    "ui": "node ui/serve.mjs",
     "test": "node --test tests/",
+    "test:ui": "cd ui && node --test",
     "seed": "node --input-type=module -e \"import('./src/services/runtime.ts').then(async m=>{const r=await m.createRuntime();const imp=await import('./src/domains/real-estate/importer.ts');console.log(JSON.stringify(await imp.importFromFile({},r.store)))})\""
   },
   "dependencies": {
