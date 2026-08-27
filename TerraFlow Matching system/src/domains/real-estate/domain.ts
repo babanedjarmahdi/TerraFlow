@@ -37,7 +37,20 @@ export const realEstateDomain: DomainAdapter = {
     defs: REAL_ESTATE_FEATURES,
   },
 
-  constraints: [],
+  constraints: [
+    {
+      name: "exclude_places",
+      doc: "Exclude any property whose location intersects the given places.",
+      evaluate(target, value, _ctx) {
+        const exclusions = Array.isArray(value) ? value.map(String) : [];
+        if (exclusions.length === 0) return false;
+        const p = buildPropShape(target.attributes);
+        if (p.places.size === 0) return false;
+        for (const x of exclusions) if (p.places.has(x)) return true;
+        return false;
+      },
+    },
+  ],
 
   heuristic(source, target) {
     const c = buildClientShape(source.attributes);
