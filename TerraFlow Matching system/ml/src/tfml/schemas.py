@@ -73,6 +73,7 @@ class ServingMeta(BaseModel):
     alpha: float = 0.0
     feature_schema_hash: str
     feature_values: list[float]
+    feature_names: Optional[list[str]] = None
 
 
 class EventEnvelope(BaseModel):

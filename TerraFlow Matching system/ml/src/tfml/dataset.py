@@ -96,10 +96,13 @@ def build_datasets(events: list[EventEnvelope], cfg: DatasetConfig) -> dict[str,
             s.feature_schema_hash,
             {
                 "schema_version": e.schema_version,
-                "feature_names": [],
+                "feature_names": list(s.feature_names or []),
                 "X": [], "y": [], "w": [], "ts": [],
             },
         )
+        # First seen feature_names win; prefer self-describing real names.
+        if s.feature_names and not era["feature_names"]:
+            era["feature_names"] = list(s.feature_names)
         t0 = _parse_ts(e.occurred_at)
         hits = list(positives_by_list.get((s.list_id, e.target_id or ""), []))
         if e.actor_id:

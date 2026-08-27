@@ -124,6 +124,9 @@ export interface ServingMeta {
   alpha?: number;
   feature_schema_hash?: string;
   feature_values?: number[];
+  /** optional real feature names alongside feature_values (C3 self-describing; lets
+   *  the learning subsystem label rows without re-deriving the domain schema) */
+  feature_names?: string[];
 }
 
 export interface EventEnvelope {

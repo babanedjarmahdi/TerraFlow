@@ -191,6 +191,7 @@ export async function match(
           alpha,
           feature_schema_hash: schema.hash,
           feature_values: s.vector.values,
+          feature_names: schema.names,
         },
       });
       if (!res.ok) log("debug", `exposure not logged: ${res.reason}`);
