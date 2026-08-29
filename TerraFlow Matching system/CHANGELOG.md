@@ -25,6 +25,17 @@ All notable changes. Format: Keep a Changelog; semver.
 - Training-data provenance: `ml/src/tfml/dataset.py` prefers `serving.feature_names` so the
   learned model consumes and emits real, self-describing feature names end-to-end.
 
+### Analysis (honest ceiling)
+- The synthetic engagement signal caps model discrimination: LR val_auc is **~0.57–0.68 across
+  temporal split points** (walk-forward: 0.5→0.615, 0.6→0.567, 0.7→0.613, 0.8→0.663, 0.9→0.683),
+  with val_pr_auc consistently **below `v2`** (~0.43–0.55 vs 0.679).
+- A larger but biphasic dataset degraded val_auc to 0.557 (seed-mixing added label noise), so it
+  was kept out of training; a fresh single-seed run scored 0.6625 at the default 80/20 split but is
+  **split-position sensitive and not robust** — it was therefore **NOT activated**, and `v2`
+  remains the active, most-stable honest model.
+- Key diagnostic: synthetic-data bias/volume is exhausted here; reliably crossing 0.65 needs real
+  production labels and stronger/denser features, not more of the same simulated signal.
+
 ## [0.5.0] — 2026-08-24
 
 ### Changed
