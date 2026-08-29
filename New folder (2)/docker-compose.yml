@@ -18,7 +18,49 @@ services:
       test: ["CMD-SHELL", "pg_isready -U terraflow -d terraflow"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+
+  # The engine API: binds the monorepo, applies pending migrations on boot,
+  # then serves the app on :3000 (API + built web). Local-first: source
+  # bind-mount means your code changes without rebuilding. On Windows the
+  # SOURCE_KMZ_DIR / EXCEL_TEMPLATE paths point at host files; watchers need
+  # volume mounts for those dirs to work inside the container.
+  api:
+    image: node:24-alpine
+    container_name: terraflow_api
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: terraflow
+      PGPASSWORD: terraflow
+      PGDATABASE: terraflow
+    command: sh -c "node packages/database/src/cli.js migrate && node apps/api/src/server.js"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+  # Static SPA service (optional): serves the prebuilt web bundle from
+  # apps/web/dist on :8080 and proxies /api/* to the api container. Build first
+  # with `npm run build:web`. The single-port :3000 model needs no web service.
+  web:
+    image: nginx:alpine
+    container_name: terraflow_web
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web/dist:/usr/share/nginx/html:ro
+      - ./apps/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80"
 
 volumes:
   terraflow_pgdata:

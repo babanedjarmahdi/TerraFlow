@@ -207,8 +207,16 @@ logs, debug — stays hidden in Basic mode and unlocks in v0.5 (Professional mod
   theme, mode preferences; `GET/POST/PUT/DELETE /api/user` routes; sidebar user
   profile + topbar avatar wired to the user store; no real auth, no cloud, no
   sessions — identity only.
-- Migrations tooling (`node-pg-migrate`), backups, Docker Compose for the whole
-  stack (db + api + web).
+- **Migrations tooling** ✅ (`node-pg-migrate`-style): file-backed schema migrations
+  (`packages/database/migrations/001_initial.sql` = canonical properties + records
+  schema, reversible via `-- ==== DOWN ====` sections); `schema_migrations`
+  tracking table; `migrateUp` / `migrateDown` / `migrateStatus` /
+  `createMigrationFile` in `packages/database/src/migrate.js`; CLI
+  (`migrate`, `migrate:status`, `migrate:down`, `migrate:create`); JSON **db
+  backups + restore** (`backupDatabase` / `restoreDatabase`, portable, no
+  pg_dump binary needed, `db:backup` / `db:restore`); **Docker Compose for the
+  whole stack** (postgres + api + web-nginx, api migrates on boot and serves
+  :3000, web SPA on :8080 proxying `/api`).
 - v1.0 = a polished, production-ready, sellable workflow engine with the
   KMZ → AI → Excel workflow fully shipped.
 
