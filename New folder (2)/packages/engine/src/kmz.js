@@ -43,6 +43,9 @@ export function parseKml(xmlString) {
       });
     }
     if (node.Folder) collect(node.Folder);
+    // Google Earth nests imported KMZ files as <Document> inside a <Folder>.
+    // Without this recursion those placemarks are silently dropped.
+    if (node.Document) collect(node.Document);
   };
   collect(document);
 
@@ -51,12 +54,35 @@ export function parseKml(xmlString) {
     const description =
       typeof placemark.description === 'string' ? placemark.description.trim() : '';
 
+    const firstCoordsString = (node) => {
+      if (!node) return null;
+      if (typeof node === 'string') return node.trim() || null;
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          const s = firstCoordsString(item);
+          if (s) return s;
+        }
+        return null;
+      }
+      if (typeof node === 'object') {
+        const candidates = ['coordinates', 'Point', 'MultiGeometry', 'LineString', 'LinearRing', 'outerBoundaryIs', 'innerBoundaryIs', 'Polygon'];
+        for (const key of candidates) {
+          if (key in node) {
+            const s = firstCoordsString(node[key]);
+            if (s) return s;
+          }
+        }
+      }
+      return null;
+    };
+
     let lon = null;
     let lat = null;
     let alt = null;
-    const coordsRaw = placemark.Point && placemark.Point.coordinates;
-    if (typeof coordsRaw === 'string' && coordsRaw.trim()) {
-      const [lng, la, a] = coordsRaw.trim().split(',');
+    const coordsRaw = firstCoordsString(placemark);
+    if (coordsRaw) {
+      const first = coordsRaw.split(/\s+/)[0];
+      const [lng, la, a] = first.split(',');
       lon = parseFloat(lng);
       lat = parseFloat(la);
       alt = a !== undefined ? parseFloat(a) : null;
