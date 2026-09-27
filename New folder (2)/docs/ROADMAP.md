@@ -5,7 +5,7 @@
 > what is done in the repo today.
 
 > **Two tracks (v0.6+):** TerraFlow is ONE product with TWO tracks.
-> 1. **Core/Web** — this repo (`Aguira-Tunnel`): engine, packages, REST API and
+> 1. **Core/Web** — this repo (`TerraFlow`): engine, packages, REST API and
 >    the web UI. Source of truth for all behavior and this roadmap.
 > 2. **Desktop Runtime** — separate repo (`TerraFlow-Desktop`): a native wrapper
 >    that *hosts* the Core runtime (Watchers keep running independent of any
