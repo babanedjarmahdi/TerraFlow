@@ -4,11 +4,73 @@ import { fileURLToPath } from 'url';
 import { runPipeline } from './orchestrator.js';
 import { createEmitter } from './events.js';
 import { createJob, getJob, updateJob } from './jobs.js';
-import { listWatchers, getWatcher, pushWatcherHistory } from './watchers.js';
+import { listWatchers, getWatcher, pushWatcherHistory, applyHistoryNotes } from './watchers.js';
 import { activeTemplatePath } from './templates.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../..');
+
+// Compose a short, human-readable note for History when the numeric fields
+// alone would mislead: job "completed" but 0 records/files, Excel write
+// skipped (wrong sheet / file locked), or the run was interrupted. Returns
+// null when nothing needs explaining.
+// Structured counters (kmzScanned / fillSkipped) win when present; otherwise
+// the note is recovered from the job log so runs recorded before those
+// counters existed still self-explain on boot — no hand-editing of watchers.json.
+export function composeWatchHistoryNote(job, status) {
+  if (!job) return null;
+  const parts = [];
+  if (status === 'failed' && job.error) {
+    parts.push(String(job.error).split('\n')[0].slice(0, 200));
+  }
+  const records = job.recordsCreated ?? 0;
+  const files = job.processedFiles ?? 0;
+  let scanned = job.kmzScanned;
+  let fillSkipped = !!job.fillSkipped;
+  let fillError = job.fillError || null;
+
+  if (Array.isArray(job.log)) {
+    if (scanned == null) {
+      for (const line of job.log) {
+        const m = String(line.message || '').match(/Total KMZ scanned:\s*(\d+)/);
+        if (m) { scanned = Number(m[1]); break; }
+      }
+    }
+    if (!fillSkipped) {
+      for (const line of job.log) {
+        const msg = String(line.message || '');
+        if (line.level !== 'error') continue;
+        if (!/Excel (?:copy )?write SKIPPED|Origin Excel write SKIPPED/i.test(msg)) continue;
+        fillSkipped = true;
+        const paren = msg.match(/SKIPPED \(([^)]+)\)/);
+        fillError = paren ? paren[1] : msg.split('\n')[0].slice(0, 200);
+        break;
+      }
+    }
+  }
+
+  if (status === 'completed' && records === 0) {
+    if (scanned === 0) parts.push('No .kmz files found in source folder');
+    else if (scanned != null) parts.push(`${scanned} .kmz scanned, 0 properties extracted`);
+    else if (files === 0) parts.push('No files processed');
+  }
+  if (fillSkipped) {
+    parts.push(`Excel write skipped${fillError ? ` (${fillError})` : ''}`);
+  }
+  const note = parts.join(' · ');
+  return note || null;
+}
+
+// Boot-time self-heal: every History row that still has no note is re-derived
+// from its job (structured fields + log). Idempotent — skips rows that already
+// have a note. Returns how many rows were explained.
+export function reconcileWatcherHistoryNotes(workspaceId) {
+  return applyHistoryNotes((entry) => {
+    if (!entry || entry.jobId == null) return null;
+    const job = getJob(entry.jobId, workspaceId);
+    return composeWatchHistoryNote(job, entry.status);
+  }, workspaceId);
+}
 
 // Persistent per-watcher sync state (AI cache + Excel row mapping) lives here,
 // so each sync is incremental instead of re-enriching the whole folder.
@@ -151,16 +213,20 @@ export function createWatcherManager({ log = console.log, createJob: makeJob, ru
       return;
     }
 
+    const isKmlFile = w.type === 'file' && w.path && w.path.toLowerCase().endsWith('.kml');
     const job = makeJob({
       workflowType: 'watch-sync',
       watcherId: w.id,
-      input: { sourceDir: w.type === 'file' ? path.dirname(w.path) : w.path },
+      input: isKmlFile
+        ? { sourceFile: w.path, sourceName: path.basename(w.path) }
+        : { sourceDir: w.type === 'file' ? path.dirname(w.path) : w.path },
       steps: w.steps,
       autoApply: w.autoApply,
       destination,
       ai: w.ai || undefined,
     });
     const watchDir = watcherStateDir(w.id);
+    fs.mkdirSync(watchDir, { recursive: true });
     updateJob(job.id, {
       watch: {
         dir: watchDir,
@@ -185,6 +251,7 @@ export function createWatcherManager({ log = console.log, createJob: makeJob, ru
       reason,
       records: j?.recordsCreated ?? 0,
       files: j?.processedFiles ?? 0,
+      note: composeWatchHistoryNote(j, status),
     });
     log(`[watcher #${w.id} ${w.name}] SYNC ${status.toUpperCase()} (job #${job.id})`);
     busy.set(w.id, false);

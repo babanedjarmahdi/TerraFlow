@@ -10,7 +10,8 @@ import {
   buildDraft, getDraft, applyDraft, createWatchService, createWatcherManager, JOBS_DIR, UPLOADS_DIR, MAPPINGS_DIR,
   createWorkflow, getWorkflow, listWorkflows, updateWorkflow, deleteWorkflow, markWorkflowRun,
   duplicateWorkflow, exportWorkflow, importWorkflow,
-  createWatcher, getWatcher, listWatchers, updateWatcher, deleteWatcher, clearWatcherHistory,
+  createWatcher, getWatcher, listWatchers, updateWatcher, deleteWatcher, clearWatcherHistory, pushWatcherHistory,
+  reconcileWatcherHistoryNotes,
   loadAiSettings, saveAiSettings, AI_DEFAULTS,
   usageStatus, resetAiUsage,
   listTemplates, getTemplate, registerTemplate, updateTemplate, deleteTemplate,
@@ -21,8 +22,9 @@ import {
   setActiveWorkspaceId, getActiveWorkspaceId, getActiveWorkspace, backupWorkspace,
   restoreWorkspace, workspaceStats, isDefaultWorkspace,
   loadUser, getUser, saveUser, deleteUser,
+  readCloudLink, writeCloudLink, clearCloudLink, loadLicense,
 } from '@terraflow/engine';
-import { testAiConnection, GROQ_FREE_MODELS } from '@terraflow/ai';
+import { testAiConnection, GROQ_FREE_MODELS, OPENCODE_FREE_MODELS } from '@terraflow/ai';
 import { inspectExcel, buildMapping, previewSheet, saveMappingProfile } from '@terraflow/excel';
 import { createDb } from '@terraflow/database';
 
@@ -71,16 +73,31 @@ class JobService {
   }
 
   // Called on boot: any job left 'running' by a previous process never gets a
-  // terminal update, so mark it failed and reflect that on its workflow.
+  // terminal update, so mark it failed, reflect that on its workflow, and
+  // surface the interruption in the owning watcher's History (otherwise the
+  // UI only shows Jobs-level failure — History looks like the run never happened).
   recover() {
+    const interrupt = 'Interrupted - leftover from a stopped server process';
     for (const job of listJobs(200)) {
       if (job.status === 'running' || job.status === 'queued') {
         updateJob(job.id, {
           status: 'failed', currentStage: null, finishedAt: new Date().toISOString(),
-          error: 'Interrupted - leftover from a stopped server process',
+          error: interrupt,
         });
+        if (job.watcherId) {
+          pushWatcherHistory(job.watcherId, {
+            startedAt: job.startedAt || job.createdAt,
+            finishedAt: new Date().toISOString(),
+            jobId: job.id,
+            status: 'failed',
+            reason: 'interrupted - server restarted mid-run',
+            records: job.recordsCreated ?? 0,
+            files: job.processedFiles ?? 0,
+            note: interrupt,
+          });
+        }
         if (job.workflowId) markWorkflowRun(job.workflowId, job.id, 'failed');
-        this.broadcast('job:error', { jobId: job.id, error: 'Interrupted - leftover from a stopped server process' });
+        this.broadcast('job:error', { jobId: job.id, error: interrupt });
       }
     }
   }
@@ -139,6 +156,12 @@ class JobService {
       patch.recordsCreated = result.properties?.length ?? 0;
       patch.processedFiles = result.copied ?? 0;
       patch.warnings = result.failures?.length ?? 0;
+      // Total .kmz the extractor saw (ok + parse-failed + dupes) — lets History
+      // explain "0 records" as "folder had no .kmz" vs "extraction failed".
+      patch.kmzScanned =
+        (result.properties?.length ?? 0) +
+        (result.removed?.length ?? 0) +
+        (result.failures?.length ?? 0);
     }
     if (stage === 'ai' && result) {
       patch.recordsUpdated = result.ok ?? 0;
@@ -146,6 +169,13 @@ class JobService {
       patch.aiUncertainties = result.failed ?? 0;
     }
     if (stage === 'db' && result) patch.recordsInDb = result.count ?? 0;
+    if ((stage === 'fill' || stage === 'fill:original') && result) {
+      // Best-effort Excel write: a skipped fill leaves status "completed" but
+      // the workbook is untouched — remember why so History can say so.
+      patch.fillSkipped = !!result.skipped;
+      patch.fillError = result.skipped ? (result.error || null) : null;
+      if (!result.skipped && result.rows != null) patch.fillRows = result.rows;
+    }
     if (Object.keys(patch).length) updateJob(jobId, patch);
   }
 
@@ -191,6 +221,7 @@ fs.mkdirSync(JOBS_DIR, { recursive: true });
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.static(publicDir));
+
 app.use((req, res, next) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
@@ -235,11 +266,15 @@ route.get('/api/config', (req, res) => {
 // ---- AI settings (Professional mode) -------------------------------------
 const AI_SETTING_KEYS = ['provider', 'model', 'apiKey', 'baseUrl', 'temperature', 'maxTokens', 'prompt', 'pacingTokensPerRequest', 'pacingTpmLimit', 'usageEnabled', 'usageLimitTokens'];
 const AI_NUMERIC_KEYS = ['temperature', 'maxTokens', 'pacingTokensPerRequest', 'pacingTpmLimit', 'usageLimitTokens'];
+const AI_PROVIDERS = ['groq', 'opencode'];
+const FREE_MODELS_BY_PROVIDER = { groq: GROQ_FREE_MODELS, opencode: OPENCODE_FREE_MODELS };
+const ALL_FREE_MODELS = [...new Set([...GROQ_FREE_MODELS, ...OPENCODE_FREE_MODELS])];
 
 function publicAiSettings() {
   const ai = loadConfig(process.env).ai;
   const saved = loadAiSettings();
   const key = ai.apiKey || '';
+  const models = FREE_MODELS_BY_PROVIDER[ai.provider] || OPENCODE_FREE_MODELS;
   return {
     provider: ai.provider,
     model: ai.model,
@@ -255,7 +290,9 @@ function publicAiSettings() {
     apiKeyHint: key.length > 4 ? `••••${key.slice(-4)}` : '',
     source: saved ? 'settings' : 'env',
     updatedAt: saved?.updatedAt || null,
-    models: GROQ_FREE_MODELS,
+    models,
+    modelsByProvider: FREE_MODELS_BY_PROVIDER,
+    providers: AI_PROVIDERS,
     defaults: AI_DEFAULTS,
     usage: usageStatus(ai),
   };
@@ -270,11 +307,11 @@ route.put('/api/settings/ai', (req, res) => {
     if (body[k] === undefined) continue;
     patch[k] = AI_NUMERIC_KEYS.includes(k) && body[k] !== '' ? Number(body[k]) : body[k];
   }
-  if (patch.provider !== undefined && patch.provider !== 'groq') {
-    return res.status(400).json({ error: `Unsupported AI provider: "${patch.provider}".` });
+  if (patch.provider !== undefined && !AI_PROVIDERS.includes(patch.provider)) {
+    return res.status(400).json({ error: `Unsupported AI provider: "${patch.provider}". Supported: ${AI_PROVIDERS.join(', ')}` });
   }
-  if (patch.model !== undefined && !GROQ_FREE_MODELS.includes(patch.model)) {
-    return res.status(400).json({ error: `Model "${patch.model}" is not on the free tier. Pick one of: ${GROQ_FREE_MODELS.join(', ')}` });
+  if (patch.model !== undefined && !ALL_FREE_MODELS.includes(patch.model)) {
+    return res.status(400).json({ error: `Model "${patch.model}" is not on the free tier. Pick one of: ${ALL_FREE_MODELS.join(', ')}` });
   }
   if (patch.temperature !== undefined && (Number.isNaN(patch.temperature) || patch.temperature < 0 || patch.temperature > 2)) {
     return res.status(400).json({ error: 'temperature must be a number between 0 and 2' });
@@ -1082,6 +1119,35 @@ route.post('/api/pipeline', (req, res) => {
   res.status(202).json({ status: 'started', stages, jobId: job.id });
 });
 
+// ---- Cloud link (local watcher <-> TerraFlow Engine site) ------------------
+// The cloud stores metadata only; user files never leave this machine. The
+// browser brokers auth: it registers this runtime with a member token, then
+// stores the device token here. The desktop daemon reads it for heartbeats.
+function publicCloudLink(link) {
+  return link
+    ? { cloudUrl: link.cloudUrl, runtimeId: link.runtimeId, connected: !!link.connected, lastSeen: link.lastSeen || null, licenseStatus: link.licenseStatus || 'unknown' }
+    : null;
+}
+
+route.get('/api/cloud/status', (req, res) => {
+  const link = readCloudLink();
+  res.json({ linked: !!(link && link.runtimeId && link.deviceToken), link: publicCloudLink(link) });
+});
+
+route.post('/api/cloud/link', (req, res) => {
+  const { cloudUrl, runtimeId, deviceToken } = req.body || {};
+  if (!cloudUrl || !runtimeId || !deviceToken) return res.status(400).json({ error: 'cloudUrl, runtimeId and deviceToken are required' });
+  const link = writeCloudLink({ cloudUrl, runtimeId, deviceToken, connected: true, lastSeen: null });
+  res.json({ linked: true, link: publicCloudLink(link) });
+});
+
+route.post('/api/cloud/unlink', (req, res) => {
+  clearCloudLink();
+  res.json({ linked: false });
+});
+
+route.get('/api/license', (req, res) => res.json(loadLicense()));
+
 // ---- Versioned API surface: self-describing index + machine catalog -------
 // Every business route exists twice (legacy /api/X and stable /api/v1/X) via
 // the register() helper; these two endpoints document that surface live.
@@ -1129,10 +1195,14 @@ app.use((req, res) => res.status(404).json({ error: `No route: ${req.method} ${r
 // import. This keeps the API embeddable and testable like the engine (v0.7).
 export function start({ port = PORT } = {}) {
   service.recover();
+  // Self-heal History: re-derive any missing notes from job records/logs so
+  // restored or pre-note data explains itself without manual JSON edits.
+  const healed = reconcileWatcherHistoryNotes();
+  if (healed) console.log(`History: recovered ${healed} missing note(s) from job records`);
   watcherManager.boot();
   return new Promise((resolve) => {
-    app.listen(port, () => {
-      console.log(`TerraFlow API listening on http://localhost:${port}`);
+    app.listen(port, process.env.HOST || '127.0.0.1', () => {
+      console.log(`TerraFlow API listening on http://127.0.0.1:${port}`);
       console.log(`  GET  /api/health | /api/config | /api/status | /api/properties`);
       console.log(`  Versioned surface: /api/v1 (+ /api/v1/openapi.json) — every /api route mirrored`);
       resolve(app);

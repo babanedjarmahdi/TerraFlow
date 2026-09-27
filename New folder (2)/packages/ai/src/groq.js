@@ -36,6 +36,31 @@ Rules:
 - If a field is truly absent, use null. Do NOT invent values.
 Return the JSON object only, no commentary.`;
 
+// Tolerate markdown fences / surrounding prose around the JSON object.
+function parseJsonContent(content) {
+  if (content == null) throw new Error('Groq returned empty content');
+  const direct = String(content).trim();
+  try {
+    return JSON.parse(direct);
+  } catch {
+    // fall through
+  }
+  const fenced = direct.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) {
+    try {
+      return JSON.parse(fenced[1].trim());
+    } catch {
+      // fall through
+    }
+  }
+  const start = direct.indexOf('{');
+  const end = direct.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    return JSON.parse(direct.slice(start, end + 1));
+  }
+  throw new Error(`Groq returned non-JSON content: ${direct.slice(0, 200)}`);
+}
+
 // Groq returns either seconds or an HTTP-date in Retry-After.
 function retryAfterMs(value) {
   if (!value) return 0;
@@ -49,6 +74,7 @@ function retryAfterMs(value) {
 export class GroqProvider extends AIProvider {
   constructor(config = {}) {
     super();
+    this.label = 'Groq';
     this.apiKey = config.apiKey || '';
     this.model = config.model || 'llama-3.3-70b-versatile';
     this.baseUrl = (config.baseUrl || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -57,6 +83,10 @@ export class GroqProvider extends AIProvider {
     this.prompt = config.prompt || null;
     this.pacingTokensPerRequest = config.pacingTokensPerRequest ?? 700;
     this.pacingTpmLimit = config.pacingTpmLimit ?? 12000;
+    // Some OpenAI-compatible endpoints reject response_format; set null to omit.
+    this.responseFormat = config.responseFormat === null
+      ? null
+      : (config.responseFormat || { type: 'json_object' });
     // Optional usage hook (engine wires a persisted daily token budget).
     this.usage = config.usage || null;
   }
@@ -97,7 +127,7 @@ export class GroqProvider extends AIProvider {
       ],
       temperature: this.temperature,
       max_tokens: this.maxTokens,
-      response_format: { type: 'json_object' },
+      ...(this.responseFormat ? { response_format: this.responseFormat } : {}),
     };
 
     const backoffFor = (attempt) => Math.min(120000, 3000 * Math.pow(2, Math.max(0, attempt - 1)));
@@ -123,7 +153,7 @@ export class GroqProvider extends AIProvider {
       }
 
       if (res.status === 429) {
-        lastErr = new Error('Groq API 429 rate limit');
+        lastErr = new Error(`${this.label} API 429 rate limit`);
         if (attempt < retries) {
           const wait = Math.max(retryAfterMs(res.headers.get('retry-after')), backoffFor(attempt));
           await abortableSleep(wait, signal);
@@ -133,13 +163,29 @@ export class GroqProvider extends AIProvider {
 
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(`Groq API ${res.status}: ${text.slice(0, 500)}`);
+        // Transient empty/invalid JSON from the model — retry a few times.
+        const retriable = res.status === 400 && /json_validate_failed|max completion tokens/i.test(text);
+        if (retriable && attempt < retries) {
+          lastErr = new Error(`${this.label} API ${res.status}: ${text.slice(0, 500)}`);
+          await abortableSleep(backoffFor(attempt), signal);
+          continue;
+        }
+        throw new Error(`${this.label} API ${res.status}: ${text.slice(0, 500)}`);
       }
 
       const data = await res.json();
       this.recordUsage(data);
       const content = data.choices?.[0]?.message?.content;
-      return JSON.parse(content);
+      try {
+        return parseJsonContent(content);
+      } catch (e) {
+        if (attempt < retries) {
+          lastErr = e;
+          await abortableSleep(backoffFor(attempt), signal);
+          continue;
+        }
+        throw e;
+      }
     }
     throw lastErr;
   }
@@ -164,7 +210,7 @@ export class GroqProvider extends AIProvider {
     }
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`Groq API ${res.status}: ${text.slice(0, 300)}`);
+      throw new Error(`${this.label} API ${res.status}: ${text.slice(0, 300)}`);
     }
     await res.json();
   }

@@ -1,16 +1,20 @@
 import { GroqProvider } from './groq.js';
+import { OpenCodeProvider } from './opencode.js';
 
 export { AIProvider, UsageLimitError } from './provider.js';
 export { GroqProvider, GROQ_FREE_MODELS } from './groq.js';
+export { OpenCodeProvider, OPENCODE_FREE_MODELS, OPENCODE_BASE_URL } from './opencode.js';
 
-// Only 'groq' is supported today. New providers are added here without
-// touching the Engine.
+// Supported providers. New providers are added here without touching the Engine.
 export function createProvider(config = {}) {
   const name = (config.provider || 'groq').toLowerCase();
   if (name === 'groq') {
     return new GroqProvider(config);
   }
-  throw new Error(`Unsupported AI provider: "${name}". Supported: groq`);
+  if (name === 'opencode') {
+    return new OpenCodeProvider(config);
+  }
+  throw new Error(`Unsupported AI provider: "${name}". Supported: groq, opencode`);
 }
 
 // Verifies provider credentials/endpoint without running a job.

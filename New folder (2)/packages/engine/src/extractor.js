@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { extractKmlFromKmz, parseKml, parseAreaFromName, normalizeText, readKmzFiles } from './kmz.js';
 
@@ -14,15 +15,16 @@ function coordsKey(entry) {
   return `${entry.lat.toFixed(prec)},${entry.lon.toFixed(prec)}`;
 }
 
-// Extract + dedupe a given list of KMZ files.
+// Extract + dedupe a given list of KMZ (or raw KML) files.
 export function extractFromFiles(fileList) {
   const parsedFiles = [];
   const failures = [];
 
   for (const file of fileList) {
     try {
-      const kml = extractKmlFromKmz(file.path);
-      const parsed = parseKml(kml);
+      const isKml = path.extname(file.path).toLowerCase() === '.kml';
+      const xml = isKml ? fs.readFileSync(file.path, 'utf8') : extractKmlFromKmz(file.path);
+      const parsed = parseKml(xml);
       if (!parsed.length) {
         failures.push({ file: file.name, reason: 'no Placemark' });
         continue;

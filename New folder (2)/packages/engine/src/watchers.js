@@ -126,9 +126,32 @@ export function pushWatcherHistory(id, entry, workspaceId) {
     reason: entry.reason,
     records: entry.records,
     files: entry.files,
+    // Optional human-readable explanation for a misleading entry:
+    // "completed" + 0/0 (no .kmz in folder, fill skipped, interrupted, ...).
+    note: entry.note ?? null,
   });
   if (w.history.length > HISTORY_CAP) w.history = w.history.slice(-HISTORY_CAP);
   w.updatedAt = new Date().toISOString();
   persist(workspaceId);
   return w;
+}
+
+// Fill in missing History notes (boot self-heal). `resolveNote(entry)` returns
+// a note string or null. Rows that already have a note are left alone so a
+// hand-written or previously recovered explanation is never overwritten.
+export function applyHistoryNotes(resolveNote, workspaceId) {
+  const s = load(workspaceId);
+  let changed = 0;
+  for (const w of s.watchers) {
+    if (!Array.isArray(w.history)) continue;
+    for (const h of w.history) {
+      if (h.note) continue;
+      if (h.jobId == null) continue;
+      let note = null;
+      try { note = resolveNote(h); } catch { note = null; }
+      if (note) { h.note = note; changed += 1; }
+    }
+  }
+  if (changed) persist(workspaceId);
+  return changed;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPrice, locationDisplay, priceMils } from '../src/price.js';
+import { formatPrice, locationDisplay, coordinatesDisplay, priceMils } from '../src/price.js';
 import { computePriceDzd } from '@terraflow/shared';
 
 function ai(priceNote, extra = {}) {
@@ -49,10 +49,17 @@ test('priceMils: template ROUND(F/1M) scheme', () => {
   assert.equal(priceMils(null), 0);
 });
 
-test('locationDisplay: location preferred, coords fallback', () => {
-  assert.equal(locationDisplay({ location: 'صالوحة' }, {}), 'صالوحة');
-  assert.equal(locationDisplay({ location: null }, { lat: 32.49713, lon: 3.64057 }), '32.4971, 3.6406');
-  assert.equal(locationDisplay({ location: '' }, { lat: 32.49713, lon: 3.64057 }), '32.4971, 3.6406');
+test('locationDisplay: named place only — never coordinates', () => {
+  assert.equal(locationDisplay({ location: 'صالوحة' }), 'صالوحة');
+  assert.equal(locationDisplay({ location: null }), '');
+  assert.equal(locationDisplay({ location: '' }), '');
+  assert.equal(locationDisplay({ location: '   ' }, { lat: 32.49713, lon: 3.64057 }), '');
+});
+
+test('coordinatesDisplay: lat, lon pin string', () => {
+  assert.equal(coordinatesDisplay({ lat: 32.49713, lon: 3.64057 }), '32.4971, 3.6406');
+  assert.equal(coordinatesDisplay({}), '');
+  assert.equal(coordinatesDisplay({ lat: null, lon: 3.64 }), '');
 });
 
 test('computePriceDzd: million and per-meter', () => {

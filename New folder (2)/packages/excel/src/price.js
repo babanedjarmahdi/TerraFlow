@@ -120,9 +120,17 @@ export function formatPrice(ai) {
   return null;
 }
 
-export function locationDisplay(ai, p) {
-  if (ai.location && ai.location.trim()) return ai.location.trim();
-  if (p.lat != null && p.lon != null) return `${Number(p.lat).toFixed(4)}, ${Number(p.lon).toFixed(4)}`;
+// Named location for the الموقع/العنوان column — never coordinates.
+export function locationDisplay(ai /* , p */) {
+  if (ai?.location && String(ai.location).trim()) return String(ai.location).trim();
+  return '';
+}
+
+// Map pin for the dedicated الإحداثيات column.
+export function coordinatesDisplay(p) {
+  if (p?.lat != null && p?.lon != null) {
+    return `${Number(p.lat).toFixed(4)}, ${Number(p.lon).toFixed(4)}`;
+  }
   return '';
 }
 

@@ -76,7 +76,7 @@ export const AI_DEFAULTS = {
   provider: 'groq',
   apiKey: '',
   baseUrl: 'https://api.groq.com/openai/v1',
-  model: 'llama-3.3-70b-versatile',
+  model: 'openai/gpt-oss-120b',
   temperature: 0,
   maxTokens: 512,
   prompt: null,
@@ -86,6 +86,11 @@ export const AI_DEFAULTS = {
   // for the day is spent (default = Groq llama-3.3-70b free daily cap).
   usageEnabled: true,
   usageLimitTokens: 60000,
+  // Hybrid mode: deterministic rules run first (free/offline); the LLM is only
+  // used for records whose rule confidence falls below rulesThreshold. Keeping
+  // this enabled means the pipeline works even with no provider configured.
+  rulesEnabled: true,
+  rulesThreshold: 0.55,
 };
 
 // Effective AI config: saved settings (output/settings/ai.json) win over env,
@@ -93,9 +98,9 @@ export const AI_DEFAULTS = {
 export function loadAiConfig(env = process.env) {
   const ai = {
     provider: env.AI_PROVIDER || AI_DEFAULTS.provider,
-    apiKey: env.GROQ_API_KEY || AI_DEFAULTS.apiKey,
-    baseUrl: env.GROQ_BASE_URL || AI_DEFAULTS.baseUrl,
-    model: env.GROQ_MODEL || AI_DEFAULTS.model,
+    apiKey: env.OPENCODE_API_KEY || env.GROQ_API_KEY || AI_DEFAULTS.apiKey,
+    baseUrl: env.OPENCODE_BASE_URL || env.GROQ_BASE_URL || AI_DEFAULTS.baseUrl,
+    model: env.OPENCODE_MODEL || env.GROQ_MODEL || AI_DEFAULTS.model,
     temperature: AI_DEFAULTS.temperature,
     maxTokens: AI_DEFAULTS.maxTokens,
     prompt: AI_DEFAULTS.prompt,
@@ -103,6 +108,8 @@ export function loadAiConfig(env = process.env) {
     pacingTpmLimit: AI_DEFAULTS.pacingTpmLimit,
     usageEnabled: AI_DEFAULTS.usageEnabled,
     usageLimitTokens: AI_DEFAULTS.usageLimitTokens,
+    rulesEnabled: AI_DEFAULTS.rulesEnabled,
+    rulesThreshold: AI_DEFAULTS.rulesThreshold,
   };
   const saved = loadAiSettings(env);
   if (saved) {

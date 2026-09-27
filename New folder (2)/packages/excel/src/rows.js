@@ -1,6 +1,6 @@
 import { computePriceDzd } from '@terraflow/shared';
 import { TYPE_PREFIX, typePrefix, SELLER, statusValue, buildNotes } from './mapping.js';
-import { formatPrice, locationDisplay, priceMils } from './price.js';
+import { formatPrice, locationDisplay, coordinatesDisplay, priceMils } from './price.js';
 
 export function excelDateSerial(date) {
   const ms = date.getTime() - Date.UTC(1899, 11, 30);
@@ -61,7 +61,7 @@ export function computeCopyRows(ws, records) {
         A: genId(prefix, area),                    // معرف العقار
         B: type,                                    // نوع العقار
         C: statusValue(ai),                         // حالة العقار
-        D: ai.location || null,                     // الموقع/العنوان
+        D: ai.location || null,                     // الموقع/العنوان (named place only)
         E: area,                                    // المساحة
         F: price ?? null,                           // السعر المطلوب (DA)
         G: ai.owner_name || null,                   // اسم المالك
@@ -72,6 +72,7 @@ export function computeCopyRows(ws, records) {
         L: row - 3,                                 // ID_مساعد
         M: null,                                    // تطابق
         N: null,                                    // تاريخ البيع
+        O: coordinatesDisplay(p),                   // الإحداثيات
       },
     });
     row++;
@@ -119,7 +120,7 @@ export function computeInPlaceRows(ws, records) {
         A: id,                                      // معرف العقار
         B: type || null,                            // نوع العقار
         C: statusValue(ai),                         // حالة العقار
-        D: locationDisplay(ai, p),                  // الموقع/العنوان
+        D: locationDisplay(ai),                     // الموقع/العنوان (named place only)
         E: area,                                    // المساحة
         F: fValue,                                  // السعر المطلوب
         G: ai.owner_name || null,                   // اسم المالك
@@ -130,6 +131,7 @@ export function computeInPlaceRows(ws, records) {
         L: row - 3,                                 // ID_مساعد
         M: null,                                    // تطابق
         N: null,                                    // تاريخ البيع
+        O: coordinatesDisplay(p),                   // الإحداثيات
       },
     });
     row++;
@@ -181,7 +183,7 @@ export function computeInPlaceSyncRows(ws, records, prevState = {}) {
   }
 
   const rowFp = (dr) => `${dr.b}|${dr.d}|${String(dr.e ?? '')}|${String(dr.f ?? '')}`;
-  const recFp = (p, ai) => `${ai.property_type || ''}|${locationDisplay(ai, p)}|${String(ai.area_m2 ?? p.areaM2 ?? '')}|${String(formatPrice(ai) ?? '')}`;
+  const recFp = (p, ai) => `${ai.property_type || ''}|${locationDisplay(ai)}|${String(ai.area_m2 ?? p.areaM2 ?? '')}|${String(formatPrice(ai) ?? '')}`;
 
   const managed = new Set([...updates.map((u) => u.row), ...deletions]);
   const free = dataRows.filter((dr) => dr.isPipelineRow && !managed.has(dr.row));
@@ -227,7 +229,7 @@ export function computeInPlaceSyncRows(ws, records, prevState = {}) {
     return {
       B: ai.property_type || null,
       C: statusValue(ai),
-      D: locationDisplay(ai, p),
+      D: locationDisplay(ai),
       E: ai.area_m2 ?? p.areaM2 ?? null,
       F: display ? (/^\d+$/.test(display) ? Number(display) : display) : null,
       G: ai.owner_name || null,
@@ -238,6 +240,7 @@ export function computeInPlaceSyncRows(ws, records, prevState = {}) {
       L: row - 3,
       M: null,
       N: null,
+      O: coordinatesDisplay(p),
     };
   };
 

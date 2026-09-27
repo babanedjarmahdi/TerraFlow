@@ -36,6 +36,8 @@ function buildContext(config, job) {
   const base = {
     inputFiles: job?.input?.files || null,
     inputSourceDir: job?.input?.sourceDir || null,
+    inputSourceFile: job?.input?.sourceFile || null,
+    inputSourceName: job?.input?.sourceName || null,
   };
   if (job?.watch) {
     return {
@@ -63,6 +65,7 @@ function buildContext(config, job) {
 }
 
 export function resolveInput(config, ctx) {
+  if (ctx.inputSourceFile) return { kind: 'files', files: [{ path: ctx.inputSourceFile, name: ctx.inputSourceName || path.basename(ctx.inputSourceFile) }] };
   if (ctx.inputSourceDir) return { kind: 'dir', files: readKmzFiles(ctx.inputSourceDir) };
   if (ctx.inputFiles) return { kind: 'files', files: ctx.inputFiles };
   return { kind: 'dir', files: readKmzFiles(config.sourceKmzDir) };

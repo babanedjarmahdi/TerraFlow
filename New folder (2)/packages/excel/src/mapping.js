@@ -33,7 +33,9 @@ export function typePrefix(type) {
 }
 
 export function statusValue(ai) {
-  return ai.status === 'للإيجار' ? 'للإيجار' : 'متوفر';
+  if (ai.status === 'للإيجار') return 'للإيجار';
+  if (ai.status === 'مؤرشفة') return 'مؤرشفة';
+  return 'متوفر';
 }
 
 export function buildNotes(ai) {

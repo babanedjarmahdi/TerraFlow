@@ -21,6 +21,7 @@ export const EXPECTED_HEADERS = {
   L: 'ID_مساعد',
   M: 'تطابق',
   N: 'تاريخ البيع',
+  O: 'الإحداثيات',
 };
 
 function norm(s) {
@@ -194,6 +195,7 @@ export async function buildMapping({ templatePath, profilesDir } = {}) {
     { aiField: 'aux id', excelColumn: 'L', header: headerOf('L'), example: 'row - 3', confidence: 100, role: 'const' },
     { aiField: 'match', excelColumn: 'M', header: headerOf('M'), example: '— (cleared)', confidence: 100, role: 'const' },
     { aiField: 'sale_date', excelColumn: 'N', header: headerOf('N'), example: '— (cleared)', confidence: 100, role: 'const' },
+    { aiField: 'coordinates', excelColumn: 'O', header: headerOf('O'), example: '32.4971, 3.6406', confidence: 97, role: 'ai' },
   ];
 
   const validation = validateMapping(mapping, info.headers);
