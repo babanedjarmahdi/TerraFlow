@@ -81,6 +81,32 @@ function unshareSharedFormulas(ws) {
   });
 }
 
+const BODY_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+
+export function captureBodyStyle(ws, refRow = 4) {
+  const ref = ws.getRow(refRow);
+  const styles = {};
+  for (const col of BODY_COLS) {
+    const s = ref.getCell(col).style;
+    if (s && typeof s === 'object' && Object.keys(s).length) styles[col] = JSON.parse(JSON.stringify(s));
+  }
+  return { height: ref.height || null, styles };
+}
+
+export function applyBodyStyle(ws, fromRow, toRow, snapshot) {
+  if (!snapshot || toRow < fromRow) return;
+  const { height, styles } = snapshot;
+  for (let r = fromRow; r <= toRow; r++) {
+    const row = ws.getRow(r);
+    if (height) row.height = height;
+    for (const col of BODY_COLS) {
+      const s = styles[col];
+      if (!s) continue;
+      try { ws.getCell(`${col}${r}`).style = JSON.parse(JSON.stringify(s)); } catch { /* ignore */ }
+    }
+  }
+}
+
 function openSheet(templatePath) {
   const workbook = new ExcelJS.Workbook();
   return workbook.xlsx.readFile(templatePath).then(() => {
@@ -105,7 +131,7 @@ function ensureHeaders(ws, autoCreate) {
 
 function writeRows(ws, computed) {
   for (const { row, cells } of computed.rows) {
-    for (const col of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N']) {
+    for (const col of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N', 'O']) {
       ws.getCell(`${col}${row}`).value = cells[col];
     }
     clearCellForFill(ws, row, 'M');
@@ -117,7 +143,9 @@ function writeRows(ws, computed) {
 function writeSyncRows(ws, rows) {
   for (const { row, keepId, id, cells } of rows) {
     if (!keepId) ws.getCell(`A${row}`).value = id;
-    const cols = keepId ? ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'L', 'N'] : ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N'];
+    const cols = keepId
+      ? ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'L', 'N', 'O']
+      : ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N', 'O'];
     for (const col of cols) ws.getCell(`${col}${row}`).value = cells[col];
     clearCellForFill(ws, row, 'M');
   }
@@ -129,8 +157,10 @@ export async function fillCopy({ templatePath, outputPath, records, autoCreate }
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const { workbook, ws } = await openSheet(templatePath);
   const createdHeaders = ensureHeaders(ws, autoCreate);
+  const bodyStyle = captureBodyStyle(ws, 4);
   const computed = computeCopyRows(ws, records);
   writeRows(ws, computed);
+  applyBodyStyle(ws, computed.startRow, computed.lastRow, bodyStyle);
   await safeWriteExcel(workbook, outputPath);
   return { outputPath, rows: records.length, startRow: computed.startRow, lastRow: computed.lastRow, createdHeaders };
 }
@@ -143,8 +173,10 @@ export async function fillInPlace({ originalPath, records, backupDir, autoCreate
   fs.copyFileSync(originalPath, backup);
   const { workbook, ws } = await openSheet(originalPath);
   const createdHeaders = ensureHeaders(ws, autoCreate);
+  const bodyStyle = captureBodyStyle(ws, 4);
   const computed = computeInPlaceRows(ws, records);
   writeRows(ws, computed);
+  applyBodyStyle(ws, computed.startRow, computed.lastRow, bodyStyle);
   await safeWriteExcel(workbook, originalPath, { backupPath: backup });
   return { outputPath: originalPath, backup, rows: records.length, startRow: computed.startRow, lastRow: computed.lastRow, createdHeaders };
 }
@@ -164,6 +196,7 @@ export async function fillInPlaceSync({ originalPath, records, backupDir, autoCr
   const { workbook, ws } = await openSheet(originalPath);
   const viewsBefore = ws.views ? JSON.parse(JSON.stringify(ws.views)) : null;
   const createdHeaders = ensureHeaders(ws, autoCreate);
+  const bodyStyle = captureBodyStyle(ws, 4);
   const computed = computeInPlaceSyncRows(ws, records, prevState);
   if (dryRun) {
     return {
@@ -186,6 +219,10 @@ export async function fillInPlaceSync({ originalPath, records, backupDir, autoCr
   if (computed.deletions.length) unshareSharedFormulas(ws);
   for (const row of [...computed.deletions].sort((a, b) => b - a)) ws.spliceRows(row, 1);
   writeSyncRows(ws, computed.rows);
+  // Re-apply the template body style to every data row afterwards so appended
+  // rows render with the same fill/borders/height as the template region
+  // (prevents the "two different tables in one sheet" look).
+  applyBodyStyle(ws, 4, computed.lastRow, bodyStyle);
   // Preserve the sheet views (RTL direction, panes, freeze) exactly as read in.
   if (viewsBefore) ws.views = viewsBefore;
   // Write via safe wrapper: temp file → validate → atomic rename.
@@ -207,6 +244,38 @@ export async function fillInPlaceSync({ originalPath, records, backupDir, autoCr
 // Callers show this as a preview and only call fillInPlaceSync after approval.
 export async function previewInPlaceSync({ originalPath, records, statePath, autoCreate }) {
   return fillInPlaceSync({ originalPath, records, backupDir: null, autoCreate, statePath, dryRun: true });
+}
+
+// Clear data rows (fromRow..toRow) in place. Promotes shared formulas first so
+// the workbook still saves. Used when the original workbook must be emptied
+// before a full rewrite (template === original).
+export async function clearDataRows({ workbookPath, sheetName = SHEET_NAME, fromRow = 4, toRow = null, backupDir = null } = {}) {
+  if (!fs.existsSync(workbookPath)) throw new Error(`Workbook not found: ${workbookPath}`);
+  let backup = null;
+  if (backupDir) {
+    fs.mkdirSync(backupDir, { recursive: true });
+    backup = path.join(backupDir, `${path.basename(workbookPath, '.xlsx')}_before_clear_${new Date().toISOString().replace(/[:.]/g, '-')}.xlsx`);
+    fs.copyFileSync(workbookPath, backup);
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(workbookPath);
+  const ws = workbook.getWorksheet(sheetName);
+  if (!ws) throw new Error(`${sheetName} sheet not found in ${workbookPath}`);
+  unshareSharedFormulas(ws);
+  const last = toRow ?? ws.rowCount;
+  let cleared = 0;
+  const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+  for (let r = fromRow; r <= last; r++) {
+    for (const col of cols) {
+      const cell = ws.getCell(`${col}${r}`);
+      if (cell.value != null) {
+        cell.value = null;
+        cleared++;
+      }
+    }
+  }
+  await safeWriteExcel(workbook, workbookPath, { backupPath: backup || undefined });
+  return { cleared, fromRow, toRow: last, backup, outputPath: workbookPath };
 }
 
 // ---- Draft preview: compute the exact rows that would be written, without writing ----
