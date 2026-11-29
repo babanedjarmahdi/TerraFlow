@@ -18,3 +18,4 @@ export { createWorkspace, listWorkspaces, getWorkspace, updateWorkspace, deleteW
 export { loadUser, getUser, saveUser, deleteUser } from './user.js';
 export { CLOUD_LINK_FILE, cloudLinkPath, readCloudLink, writeCloudLink, clearCloudLink } from './cloudlink.js';
 export { evaluateLicense, loadLicense } from './license.js';
+export { CLIENT_PREFS_VERSION, validateClientPreferences, scoreProperty, rankProperties, effectiveType, effectiveStatus, effectiveLocation, effectiveArea, effectivePriceDzd } from './matching.js';
